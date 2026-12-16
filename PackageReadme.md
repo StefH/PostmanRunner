@@ -13,7 +13,7 @@ var builder = Host.CreateApplicationBuilder(args);
 builder.Services.AddPostmanRunner();
 using var host = builder.Build();
 
-var runner = host.Services.GetRequiredService<PostmanCollectionRunner>();
+var runner = host.Services.GetRequiredService<IPostmanCollectionRunner>();
 var collection = PostmanCollection.FromJson(
     await File.ReadAllTextAsync("collection.json"))!;
 var environment = PostmanCollection.EnvironmentFromJson(

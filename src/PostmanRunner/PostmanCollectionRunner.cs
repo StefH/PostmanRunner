@@ -9,9 +9,9 @@ using PostmanRunner.Schema;
 
 namespace PostmanRunner;
 
-public sealed partial class PostmanCollectionRunner(
+internal sealed partial class PostmanCollectionRunner(
     IHttpClientFactory httpClientFactory,
-    ILogger<PostmanCollectionRunner> logger)
+    ILogger<PostmanCollectionRunner> logger) : IPostmanCollectionRunner
 {
     public const string HttpClientName = "PostmanRunner";
 

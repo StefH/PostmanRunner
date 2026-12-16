@@ -16,7 +16,7 @@ public static class ServiceCollectionExtensions
             UseCookies = false
         });
 
-        services.AddTransient<PostmanCollectionRunner>();
+        services.AddTransient<IPostmanCollectionRunner, PostmanCollectionRunner>();
 
         return services;
     }

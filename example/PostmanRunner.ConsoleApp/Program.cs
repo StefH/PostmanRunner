@@ -29,7 +29,7 @@ builder.Services.AddPostmanRunner();
 using var host = builder.Build();
 
 var logger = host.Services.GetRequiredService<ILogger<Program>>();
-var runner = host.Services.GetRequiredService<PostmanCollectionRunner>();
+var runner = host.Services.GetRequiredService<IPostmanCollectionRunner>();
 var configuration = host.Services.GetRequiredService<IConfiguration>();
 var lifetime = host.Services.GetRequiredService<IHostApplicationLifetime>();
 
