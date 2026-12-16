@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Text.Json;
 using Jint;
 using Jint.Native;
+using PostmanRunner.Exceptions;
 using PostmanRunner.Models;
 
 namespace PostmanRunner;
@@ -27,7 +28,7 @@ public sealed class PostmanSandbox
         _timeout = timeout ?? TimeSpan.FromSeconds(10);
 
         _engine = new Engine(o =>
-        { 
+        {
             o.TimeoutInterval(_timeout);
             o.RetainFunctionSourceText = true;
         });
@@ -119,12 +120,13 @@ public sealed class PostmanSandbox
         {
             if (watch.Elapsed >= _timeout)
             {
-                throw new TimeoutException($"Waiting for {name}: " + _engine.Evaluate("sandboxHost.getEventNames()").AsString());
+                throw new WaitForEventTimeoutException(
+                    $"Waiting for {name}: " + _engine.Evaluate("sandboxHost.getEventNames()").AsString());
             }
 
             if (!_engine.Evaluate("sandboxHost.pump()").AsBoolean())
             {
-                Thread.Sleep(1);
+                Thread.Sleep(100);
             }
         }
     }

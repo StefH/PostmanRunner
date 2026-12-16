@@ -4,6 +4,7 @@ using System.Text;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using Microsoft.Extensions.Logging;
+using PostmanRunner.Exceptions;
 using PostmanRunner.Models;
 using PostmanRunner.Schema;
 
@@ -260,6 +261,10 @@ internal sealed partial class PostmanCollectionRunner(
             }
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (WaitForEventTimeoutException)
         {
             throw;
         }
