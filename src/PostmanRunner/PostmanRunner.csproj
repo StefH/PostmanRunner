@@ -28,6 +28,7 @@
 
 	<ItemGroup>
 		<EmbeddedResource Include="Resources/postman-bootcode.js" LogicalName="PostmanRunner.Resources.postman-bootcode.js" />
+		<InternalsVisibleTo Include="PostmanRunner.Tests" />
 	</ItemGroup>
 
 	<ItemGroup Condition="'$(IsPackable)' != 'false'">

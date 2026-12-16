@@ -53,6 +53,14 @@ Console.WriteLine($"Failed assertions: {result.FailedAssertions}");
 
 Each invocation runs the named top-level API group from the collection. The result reports request and assertion counts, duration, and success; request-level details are available on `result.Requests`. See the [console example](https://github.com/StefH/PostmanRunner/tree/main/example/PostmanRunner.ConsoleApp) and its sample collection/environment files for a complete hosted application.
 
+The console example uses the Google URL in its environment file. The integration tests override that URL with a local WireMock.Net server; no external Google request is needed to run them.
+
+Run the sandbox and local HTTP integration tests with:
+
+```sh
+dotnet test test/PostmanRunner.Tests/PostmanRunner.Tests.csproj
+```
+
 ## License
 
 The library is licensed under the [MIT License](LICENSE). The Postman icon is from [Dashboard Icons](https://dashboardicons.com/icons/postman) and is distributed under the Apache 2.0 license; see [the icon attribution](resources/NOTICE.txt) and [license](resources/LICENSE-Dashboard-Icons.txt).

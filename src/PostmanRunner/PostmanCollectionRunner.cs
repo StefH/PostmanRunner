@@ -673,10 +673,10 @@ internal sealed partial class PostmanCollectionRunner(
             .Where(x => x.Disabled != true)
             .Select(x =>
             {
-                var key = Uri.EscapeDataString(ResolveVariables(x.Key, context));
+                var key = EncodeQueryComponent(x.Key, context);
                 return x.Value is null
                     ? key
-                    : $"{key}={Uri.EscapeDataString(ResolveVariables(x.Value, context))}";
+                    : $"{key}={EncodeQueryComponent(x.Value, context)}";
             });
 
         var queryString = string.Join("&", query);
@@ -692,6 +692,41 @@ internal sealed partial class PostmanCollectionRunner(
         }
 
         return result;
+    }
+
+    private static string EncodeQueryComponent(string component, PostmanExecutionContext context)
+    {
+        var encoded = new StringBuilder();
+        var literalStart = 0;
+
+        void AppendLiteral(int end)
+        {
+            var start = literalStart;
+            for (var i = start; i + 2 < end; i++)
+            {
+                if (component[i] != '%' || !char.IsAsciiHexDigit(component[i + 1]) || !char.IsAsciiHexDigit(component[i + 2]))
+                {
+                    continue;
+                }
+
+                encoded.Append(Uri.EscapeDataString(component.AsSpan(start, i - start)));
+                encoded.Append(component, i, 3);
+                i += 2;
+                start = i + 1;
+            }
+
+            encoded.Append(Uri.EscapeDataString(component.AsSpan(start, end - start)));
+        }
+
+        foreach (Match match in VariableRegex().Matches(component))
+        {
+            AppendLiteral(match.Index);
+            encoded.Append(Uri.EscapeDataString(ResolveVariables(match.Value, context)));
+            literalStart = match.Index + match.Length;
+        }
+
+        AppendLiteral(component.Length);
+        return encoded.ToString();
     }
 
     private static string GetHost(PostmanHost? host)

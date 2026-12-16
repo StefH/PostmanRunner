@@ -32,3 +32,6 @@ jobs:
 
       - name: Build
         run: dotnet build "PostmanRunner Solution.slnx" --configuration Release --no-restore
+
+      - name: Test
+        run: dotnet test "test/PostmanRunner.Tests/PostmanRunner.Tests.csproj" --configuration Release --no-build --no-restore

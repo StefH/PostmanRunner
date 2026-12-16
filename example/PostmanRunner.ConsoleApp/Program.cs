@@ -3,11 +3,8 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using PostmanRunner;
-using PostmanRunner.ConsoleApp;
 using PostmanRunner.Extensions;
 using PostmanRunner.Schema;
-
-SandboxTests.Test();
 
 var collectionPath = "GoogleTest.postman_collection.json";
 var environmentPath = "GOOGLE.postman_environment.json";
