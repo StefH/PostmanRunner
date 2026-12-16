@@ -751,14 +751,13 @@ internal sealed partial class PostmanCollectionRunner(
         string input,
         PostmanExecutionContext context)
     {
-        const int maxDepth = 64;
         var resolving = new HashSet<string>(StringComparer.Ordinal);
 
         string Expand(string text) => VariableRegex().Replace(text, match =>
         {
             var key = match.Groups[1].Value;
 
-            if (resolving.Count >= maxDepth)
+            if (resolving.Count >= PostmanRunSettings.MaxDepth)
             {
                 throw new InvalidOperationException("Postman variable expansion exceeded the maximum depth.");
             }
