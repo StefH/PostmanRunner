@@ -1,0 +1,11 @@
+<Solution>
+  <Folder Name="/example/">
+    <Project Path="../example/PostmanRunner.ConsoleApp/PostmanRunner.ConsoleApp.csproj" />
+  </Folder>
+  <Folder Name="/Solution Items/">
+    <File Path=".editorconfig" />
+  </Folder>
+  <Folder Name="/src/">
+    <Project Path="PostmanRunner/PostmanRunner.csproj" />
+  </Folder>
+</Solution>
