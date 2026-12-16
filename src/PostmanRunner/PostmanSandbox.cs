@@ -155,7 +155,7 @@ public sealed class PostmanSandbox
             function serialize(value){return stringify(value,(key,item)=>item instanceof Error?{name:item.name,message:item.message,stack:item.stack}:item)??'null';}
             return {bridge,
                 receive(name,...args){for(const fn of (handlers.get(name)||[]).slice())fn(...args);},
-                pump(){for(const [id,t] of timers){if(t.due>Date.now())continue;timers.delete(id);if(t.repeat){t.due=Date.now()+t.delay;timers.set(id,t);}t.fn(...t.args);return true;}return false;},
+                pump(){for(const [id,t] of [...timers].sort((a,b)=>a[1].due-b[1].due)){if(t.due>Date.now())continue;timers.delete(id);if(t.repeat){t.due=Date.now()+t.delay;timers.set(id,t);}t.fn(...t.args);return true;}return false;},
                 hasEvent:name=>events.some(e=>e.name===name),getEventNames:()=>events.map(e=>e.name).join(', '),clearEvents(){events.length=0;},
                 getEvents:()=>serialize(events),getConsoleEvents:()=>serialize(events.filter(e=>e.name==='console'||e.name==='execution.console')),
                 getResult:id=>serialize(events.find(e=>e.name===`execution.result.${id}`)?.args[1]??null),
