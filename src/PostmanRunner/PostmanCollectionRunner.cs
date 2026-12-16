@@ -338,7 +338,7 @@ internal sealed partial class PostmanCollectionRunner(
             throw new InvalidOperationException("The Postman request does not contain a URL.");
         }
 
-        var url = ResolveVariables(GetRawUrl(postmanUrl), context);
+        var url = ResolveVariables(GetRawUrl(postmanUrl, context), context);
 
         if (!Uri.TryCreate(url, UriKind.Absolute, out var uri))
         {
@@ -623,7 +623,7 @@ internal sealed partial class PostmanCollectionRunner(
         };
     }
 
-    private static string GetRawUrl(PostmanUrl url)
+    private static string GetRawUrl(PostmanUrl url, PostmanExecutionContext context)
     {
         if (!string.IsNullOrWhiteSpace(url.String))
         {
@@ -671,7 +671,13 @@ internal sealed partial class PostmanCollectionRunner(
 
         var query = (urlClass.Query ?? [])
             .Where(x => x.Disabled != true)
-            .Select(x => x.Value is null ? x.Key : $"{x.Key}={x.Value}");
+            .Select(x =>
+            {
+                var key = Uri.EscapeDataString(ResolveVariables(x.Key, context));
+                return x.Value is null
+                    ? key
+                    : $"{key}={Uri.EscapeDataString(ResolveVariables(x.Value, context))}";
+            });
 
         var queryString = string.Join("&", query);
 
