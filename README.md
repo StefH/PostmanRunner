@@ -2,7 +2,6 @@
 
 ![Postman icon](resources/postman.png)
 
-[![Build](https://github.com/StefH/PostmanRunner/actions/workflows/build.yml/badge.svg)](https://github.com/StefH/PostmanRunner/actions/workflows/build.yml)
 [![NuGet](https://img.shields.io/nuget/v/PostmanRunner)](https://www.nuget.org/packages/PostmanRunner)
 
 A .NET 10 library for running a selected API from a Postman collection, with its environment, scripts, and assertions.
@@ -21,9 +20,12 @@ dotnet add package Microsoft.Extensions.Hosting
 
 ## Usage
 
-The example follows the setup and execution flow in [`Program.cs`](https://github.com/StefH/PostmanRunner/blob/main/example/PostmanRunner.ConsoleApp/Program.cs): register the runner, load a collection and environment, then name the API (top-level collection folder) to run.
+The example follows the setup and execution flow in [`Program.cs`](https://github.com/StefH/PostmanRunner/blob/main/example/PostmanRunner.ConsoleApp/Program.cs): 
+- register the runner
+- load a collection and environment
+- then name the API (top-level collection folder) to run
 
-```csharp
+``` csharp
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using PostmanRunner;
@@ -55,8 +57,12 @@ Each invocation runs the named top-level API group from the collection. The resu
 
 The library is licensed under the [MIT License](LICENSE). The Postman icon is from [Dashboard Icons](https://dashboardicons.com/icons/postman) and is distributed under the Apache 2.0 license; see [the icon attribution](resources/NOTICE.txt) and [license](resources/LICENSE-Dashboard-Icons.txt).
 
+## Credits
 
-### Sponsors
+The `PostmanCollection.cs` is copied from https://github.com/HamedFathi/PostmanCollectionReader.
+
+
+## Sponsors
 
 [Entity Framework Extensions](https://entityframework-extensions.net/?utm_source=StefH&utm_medium=AnyOf) and [Dapper Plus](https://dapper-plus.net/?utm_source=StefH) are major sponsors and proud to contribute to the development of **AnyOf**, **AnyOf.Newtonsoft.Json** and **AnyOf.System.Text.Json**.
 
