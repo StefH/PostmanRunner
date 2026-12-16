@@ -28,7 +28,7 @@ jobs:
           dotnet-version: 10.0.x
 
       - name: Restore
-        run: dotnet restore "src/PostmanRunner Solution.slnx"
+        run: dotnet restore "PostmanRunner Solution.slnx"
 
       - name: Build
-        run: dotnet build "src/PostmanRunner Solution.slnx" --configuration Release --no-restore
+        run: dotnet build "PostmanRunner Solution.slnx" --configuration Release --no-restore
