@@ -751,23 +751,45 @@ internal sealed partial class PostmanCollectionRunner(
         string input,
         PostmanExecutionContext context)
     {
-        return VariableRegex().Replace(input, match =>
+        const int maxDepth = 64;
+        var resolving = new HashSet<string>(StringComparer.Ordinal);
+
+        string Expand(string text) => VariableRegex().Replace(text, match =>
         {
             var key = match.Groups[1].Value;
 
-            return key switch
+            if (resolving.Count >= maxDepth)
             {
-                "$guid" => Guid.NewGuid().ToString(),
-                "$randomUUID" => Guid.NewGuid().ToString(),
-                "$timestamp" => DateTimeOffset.UtcNow.ToUnixTimeSeconds().ToString(),
-                "$isoTimestamp" => DateTime.UtcNow.ToString("O"),
-                "$randomInt" => Random.Shared.Next(0, 1001).ToString(),
+                throw new InvalidOperationException("Postman variable expansion exceeded the maximum depth.");
+            }
 
-                _ => context.GetVariable(key)
-                    ?? throw new InvalidOperationException(
-                        $"Postman variable '{key}' is not defined.")
-            };
+            if (!resolving.Add(key))
+            {
+                throw new InvalidOperationException($"Cyclic Postman variable reference '{key}'.");
+            }
+
+            try
+            {
+                return key switch
+                {
+                    "$guid" => Guid.NewGuid().ToString(),
+                    "$randomUUID" => Guid.NewGuid().ToString(),
+                    "$timestamp" => DateTimeOffset.UtcNow.ToUnixTimeSeconds().ToString(),
+                    "$isoTimestamp" => DateTime.UtcNow.ToString("O"),
+                    "$randomInt" => Random.Shared.Next(0, 1001).ToString(),
+
+                    _ => Expand(context.GetVariable(key)
+                        ?? throw new InvalidOperationException(
+                            $"Postman variable '{key}' is not defined."))
+                };
+            }
+            finally
+            {
+                resolving.Remove(key);
+            }
         });
+
+        return Expand(input);
     }
 
     private static List<ScriptDefinition> ReadEvents(
