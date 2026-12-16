@@ -29,15 +29,7 @@
 					"request": {
 						"method": "GET",
 						"header": [],
-            "url": {
-              "raw": "{{baseUrl}}",
-              "protocol": "https",
-              "host": [
-                "www",
-                "google",
-                "com"
-              ]
-            }
+            "url": "{{baseUrl}}"
 					},
 					"response": []
 				}

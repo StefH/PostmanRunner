@@ -374,10 +374,7 @@ internal sealed partial class PostmanCollectionRunner(
                     continue;
                 }
 
-                if (httpRequest.Content is null)
-                {
-                    throw new InvalidOperationException($"Content header '{key}' requires content.");
-                }
+                httpRequest.Content ??= new ByteArrayContent([]);
 
                 // Preserve the generated multipart boundary.
                 if (httpRequest.Content is MultipartFormDataContent &&
@@ -468,7 +465,26 @@ internal sealed partial class PostmanCollectionRunner(
     {
         var raw = ResolveVariables(body.Raw ?? string.Empty, context);
 
-        return new StringContent(raw, Encoding.UTF8);
+        var mediaType = "text/plain";
+        var options = System.Text.Json.JsonSerializer.SerializeToElement(body.Options);
+
+        if (options.ValueKind == System.Text.Json.JsonValueKind.Object &&
+            options.TryGetProperty("raw", out var rawOptions) &&
+            rawOptions.ValueKind == System.Text.Json.JsonValueKind.Object &&
+            rawOptions.TryGetProperty("language", out var language) &&
+            language.ValueKind == System.Text.Json.JsonValueKind.String)
+        {
+            mediaType = language.GetString() switch
+            {
+                "json" => "application/json",
+                "xml" => "application/xml",
+                "html" => "text/html",
+                "javascript" => "application/javascript",
+                _ => "text/plain"
+            };
+        }
+
+        return new StringContent(raw, Encoding.UTF8, mediaType);
     }
 
     private static FormUrlEncodedContent CreateUrlEncodedContent(
