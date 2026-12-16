@@ -78,7 +78,7 @@ public sealed class PostmanSandbox
                 "{{executionId}}",
                 {{scriptJson}},
                 {{contextJson}},
-                {}
+            { allowSkipRequest: false }
             );
             """);
 
