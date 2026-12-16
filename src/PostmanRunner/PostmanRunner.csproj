@@ -13,7 +13,7 @@
 		<RepositoryType>git</RepositoryType>
 		<PackageTags>postman;collection;runner;api;testing</PackageTags>
 		<Description>A .NET library for running Postman collections.</Description>
-		<PackageReadmeFile>README.md</PackageReadmeFile>
+		<PackageReadmeFile>PackageReadme.md</PackageReadmeFile>
 		<PackageIcon>postman.png</PackageIcon>
 		<PackageReleaseNotes>$([System.IO.File]::ReadAllText("$(MSBuildProjectDirectory)/../../PackageReleaseNotes.txt"))</PackageReleaseNotes>
 		<PublishRepositoryUrl>true</PublishRepositoryUrl>
@@ -31,7 +31,7 @@
 	</ItemGroup>
 
 	<ItemGroup Condition="'$(IsPackable)' != 'false'">
-		<None Include="../../README.md" Pack="true" PackagePath="/" Link="README.md" />
+		<None Include="../../PackageReadme.md" Pack="true" PackagePath="/" Link="PackageReadme.md" />
 		<None Include="../../LICENSE" Pack="true" PackagePath="/" Link="LICENSE" />
 		<None Include="../../resources/postman.png" Pack="true" PackagePath="/" Link="postman.png" />
 		<None Include="../../resources/postman.png" Pack="true" PackagePath="resources/" Link="resources/postman.png" />
