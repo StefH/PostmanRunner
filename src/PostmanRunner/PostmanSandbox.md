@@ -156,6 +156,8 @@ The C# host serializes access to an individual engine. Separate collection runs 
 
 `PostmanExecutionContext` maintains the request, response and variable scopes. The sandbox receives environment variables, collection variables, globals, local variables (`_variables`), iteration data (`data`), the request and, during post-response execution, the HTTP response.
 
+`PostmanExecutionContext.CreateHttpRequest()` builds an `HttpRequestMessage` from the current request and variable scopes. The caller owns and must dispose the returned message.
+
 For each request in the selected API folder, the runner:
 
 1. Executes collection, folder and request pre-request scripts in that order.

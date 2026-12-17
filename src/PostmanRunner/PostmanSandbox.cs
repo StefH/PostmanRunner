@@ -12,9 +12,7 @@ public sealed class PostmanSandbox
 {
     private static readonly Lazy<string> Bootcode = new(() =>
     {
-        using var stream = typeof(PostmanSandbox).Assembly.GetManifestResourceStream("PostmanRunner.Resources.postman-bootcode.js")
-            ?? throw new InvalidOperationException("Embedded bootcode missing.");
-
+        using var stream = typeof(PostmanSandbox).Assembly.GetManifestResourceStream("PostmanRunner.Resources.postman-bootcode.js")!;
         using var reader = new StreamReader(stream);
         return reader.ReadToEnd();
     });
@@ -189,9 +187,9 @@ public sealed class PostmanSandbox
                 requestJson, PostmanConverter.Settings)
                 ?? throw new InvalidOperationException("Invalid sandbox HTTP request.");
 
-            var context = new PostmanExecutionContext();
+            var context = new PostmanExecutionContext { Request = request };
 
-            using var httpRequest = PostmanCollectionRunner.CreateHttpRequest(request, context);
+            using var httpRequest = context.CreateHttpRequest();
 
             var stopwatch = Stopwatch.StartNew();
 
@@ -207,7 +205,7 @@ public sealed class PostmanSandbox
                 .GetAwaiter()
                 .GetResult();
 
-            var postmanResponse = PostmanCollectionRunner.CreatePostmanResponse(
+            var postmanResponse = PostmanResponseBuilder.CreatePostmanResponse(
                 response, responseBody, stopwatch.ElapsedMilliseconds);
 
             responseJson = JsonSerializer.Serialize(postmanResponse, PostmanConverter.Settings);

@@ -1,3 +1,4 @@
+using System.Text.Json;
 using PostmanRunner.Models;
 using PostmanRunner.Schema;
 
@@ -5,6 +6,72 @@ namespace PostmanRunner.Tests;
 
 public class PostmanExecutionContextTests
 {
+    [Fact]
+    public async Task CreateHttpRequest_UsesCurrentRequestAndVariableValues()
+    {
+        // Arrange
+        var request = JsonSerializer.Deserialize<PostmanRequestClass>("""
+            {
+              "method": "POST",
+              "url": "https://example.com/{{path}}",
+              "header": [{ "key": "X-Value", "value": "{{value}}" }],
+              "body": { "mode": "raw", "raw": "body {{value}}" }
+            }
+            """, PostmanConverter.Settings)!;
+        var context = new PostmanExecutionContext { Request = request };
+        context.Variables.Add(new PostmanVariable { Key = "path", Value = "first" });
+        context.Variables.Add(new PostmanVariable { Key = "value", Value = "original" });
+
+        // Act & Assert
+        using var first = context.CreateHttpRequest();
+        Assert.Equal(HttpMethod.Post, first.Method);
+        Assert.Equal("https://example.com/first", first.RequestUri!.AbsoluteUri);
+        Assert.Equal("original", Assert.Single(first.Headers.GetValues("X-Value")));
+        Assert.Equal("body original", await first.Content!.ReadAsStringAsync());
+
+        context.Variables.Last().Value = "updated";
+        context.Request.Method = "PUT";
+        using var second = context.CreateHttpRequest();
+        Assert.Equal(HttpMethod.Put, second.Method);
+        Assert.Equal("updated", Assert.Single(second.Headers.GetValues("X-Value")));
+        Assert.Equal("body updated", await second.Content!.ReadAsStringAsync());
+    }
+
+    [Theory]
+    [InlineData("{\"mode\":\"urlencoded\",\"urlencoded\":[{\"key\":\"field\",\"value\":\"{{value}}\"}]}", "field=resolved")]
+    [InlineData("{\"mode\":\"formdata\",\"formdata\":[{\"key\":\"field\",\"value\":\"{{value}}\"}]}", "resolved")]
+    [InlineData("{\"mode\":\"graphql\",\"graphql\":{\"query\":\"query {{value}}\"}}", "query resolved")]
+    public async Task CreateHttpRequest_ResolvesVariablesInBodyModes(string body, string expectedContent)
+    {
+        // Arrange
+        var requestJson = $$"""{ "method": "POST", "url": "https://example.com", "body": {{body}} }""";
+        var context = new PostmanExecutionContext
+        {
+            Request = JsonSerializer.Deserialize<PostmanRequestClass>(requestJson, PostmanConverter.Settings)!
+        };
+        context.Variables.Add(new PostmanVariable { Key = "value", Value = "resolved" });
+
+        // Act
+        using var request = context.CreateHttpRequest();
+
+        // Assert
+        Assert.Contains(expectedContent, await request.Content!.ReadAsStringAsync());
+    }
+
+    [Fact]
+    public void CreateHttpRequest_RejectsMissingUrlAndUndefinedVariables()
+    {
+        var context = new PostmanExecutionContext();
+        var missingUrl = Assert.Throws<InvalidOperationException>(context.CreateHttpRequest);
+        Assert.Equal("The Postman request does not contain a URL.", missingUrl.Message);
+
+        context.Request = JsonSerializer.Deserialize<PostmanRequestClass>("""
+            { "url": "https://example.com/{{missing}}" }
+            """, PostmanConverter.Settings)!;
+        var missingVariable = Assert.Throws<InvalidOperationException>(context.CreateHttpRequest);
+        Assert.Equal("Postman variable 'missing' is not defined.", missingVariable.Message);
+    }
+
     [Fact]
     public void ResolveVariables_UsesScopePrecedenceAndExpandsNestedAndRepeatedReferences()
     {

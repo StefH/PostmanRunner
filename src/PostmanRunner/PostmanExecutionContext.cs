@@ -5,7 +5,7 @@ using PostmanRunner.Schema;
 
 namespace PostmanRunner;
 
-public sealed class PostmanExecutionContext
+public sealed partial class PostmanExecutionContext
 {
     public List<PostmanVariable> Environment { get; private set; }
 
