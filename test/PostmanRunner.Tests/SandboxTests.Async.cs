@@ -190,6 +190,77 @@ public partial class SandboxTests
         Assert.NotNull(scriptError.InnerException);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ExecuteScriptAsync_DispatchesRequestsWhileHttpIsPending(bool releaseFromTimer)
+    {
+        // Arrange
+        using var handler = new DependentRequestsHandler();
+        using var client = new HttpClient(handler);
+        using var sandbox = new PostmanSandbox(client, TimeSpan.FromSeconds(4));
+        var release = "pm.sendRequest('https://example.test/release', check('release'));";
+        var script = $$"""
+            function check(name) {
+                return (err, response) => pm.test(name, () => {
+                    pm.expect(err).to.equal(null);
+                    pm.expect(response.text()).to.equal(name);
+                });
+            }
+            pm.sendRequest('https://example.test/wait', check('wait'));
+            {{(releaseFromTimer ? $"setTimeout(() => {{ {release} }}, 50);" : release)}}
+            """;
+
+        // Act
+        var result = await sandbox.ExecuteScriptAsync(script).WaitAsync(TimeSpan.FromSeconds(8));
+
+        // Assert
+        Assert.True(result.Success, result.Error);
+        Assert.Equal(2, result.Assertions.Length);
+        Assert.All(result.Assertions, assertion => Assert.True(assertion.Success, assertion.Error?.Message));
+        Assert.Equal(new[] { "release", "wait" }, result.Assertions.Select(assertion => assertion.Name).OrderBy(name => name));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ExecuteScriptAsync_InterruptedRequestsCannotAffectNextScript(bool useTimeout)
+    {
+        // Arrange
+        using var handler = new UncooperativeRequestsHandler();
+        using var client = new HttpClient(handler);
+        using var sandbox = new PostmanSandbox(client, TimeSpan.FromSeconds(2));
+        using var cancellation = new CancellationTokenSource();
+        var execution = sandbox.ExecuteScriptAsync("""
+            pm.sendRequest('https://example.test/one', () => { throw new Error('stale callback'); });
+            pm.sendRequest('https://example.test/two', () => { throw new Error('stale callback'); });
+            """, cancellationToken: cancellation.Token);
+        await handler.BothStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
+
+        // Act
+        if (useTimeout)
+        {
+            await Assert.ThrowsAsync<PostmanRunner.Exceptions.WaitForEventTimeoutException>(() => execution);
+        }
+        else
+        {
+            cancellation.Cancel();
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => execution);
+        }
+
+        await handler.BothCancelled.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        var next = sandbox.ExecuteScriptAsync("""
+            setTimeout(() => pm.test('next', () => pm.expect(true).to.equal(true)), 400);
+            """);
+        handler.Release.TrySetResult();
+        await handler.BothFinished.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        var result = await next;
+
+        // Assert
+        Assert.True(result.Success, result.Error);
+        Assert.True(Assert.Single(result.Assertions).Success);
+    }
+
     [Fact]
     public async Task ExecuteScriptAsync_HttpFailureReachesCallback()
     {
@@ -247,6 +318,64 @@ public partial class SandboxTests
     private sealed class HandlerFactory(HttpMessageHandler handler) : IHttpClientFactory
     {
         public HttpClient CreateClient(string name) => new(handler, disposeHandler: false);
+    }
+
+    private sealed class DependentRequestsHandler : HttpMessageHandler
+    {
+        private readonly TaskCompletionSource _release = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            var name = request.RequestUri!.AbsolutePath.TrimStart('/');
+            if (name == "wait")
+            {
+                await _release.Task.WaitAsync(cancellationToken);
+            }
+            else if (name == "release")
+            {
+                _release.TrySetResult();
+            }
+            else
+            {
+                throw new InvalidOperationException($"Unexpected request: {name}");
+            }
+
+            return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(name) };
+        }
+    }
+
+    private sealed class UncooperativeRequestsHandler : HttpMessageHandler
+    {
+        private int _started;
+        private int _cancelled;
+        private int _finished;
+        public TaskCompletionSource BothStarted { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public TaskCompletionSource BothCancelled { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public TaskCompletionSource BothFinished { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public TaskCompletionSource Release { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            using var registration = cancellationToken.Register(() =>
+            {
+                if (Interlocked.Increment(ref _cancelled) == 2)
+                {
+                    BothCancelled.TrySetResult();
+                }
+            });
+            if (Interlocked.Increment(ref _started) == 2)
+            {
+                BothStarted.TrySetResult();
+            }
+
+            await Release.Task;
+            if (Interlocked.Increment(ref _finished) == 2)
+            {
+                BothFinished.TrySetResult();
+            }
+
+            return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("late") };
+        }
     }
 
     private sealed class PendingHandler : HttpMessageHandler

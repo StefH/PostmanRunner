@@ -346,49 +346,80 @@ public sealed class PostmanSandbox : IDisposable
     private async Task WaitForEventAsync(string name, string executionId, CancellationToken cancellationToken)
     {
         var watch = Stopwatch.StartNew();
+        using var requestCancellation = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        var pendingRequests = new List<Task<SandboxHttpResult>>();
 
-        while (true)
+        try
         {
-            cancellationToken.ThrowIfCancellationRequested();
-
-            if (_engine.Evaluate($"sandboxHost.hasEvent('{name}')").AsBoolean())
+            while (true)
             {
-                return;
+                cancellationToken.ThrowIfCancellationRequested();
+
+                if (_engine.Evaluate($"sandboxHost.hasEvent('{name}')").AsBoolean())
+                {
+                    return;
+                }
+
+                if (watch.Elapsed >= _timeout)
+                {
+                    throw new WaitForEventTimeoutException(
+                        $"Waiting for {name}: " +
+                        _engine.Evaluate("sandboxHost.getEventNames()").AsString());
+                }
+
+                var madeProgress = false;
+                var json = _engine.Evaluate($"sandboxHost.getPendingRequest('{executionId}')").AsString();
+                if (json != "null")
+                {
+                    pendingRequests.Add(SendSandboxRequestAsync(json, requestCancellation.Token));
+                    madeProgress = true;
+                }
+
+                var completed = pendingRequests.FindIndex(task => task.IsCompleted);
+                if (completed >= 0)
+                {
+                    var task = pendingRequests[completed];
+                    pendingRequests.RemoveAt(completed);
+                    var response = await task.ConfigureAwait(false);
+                    cancellationToken.ThrowIfCancellationRequested();
+                    _engine.Execute($$"""
+                        sandboxHost.receive(
+                            "execution.response.{{executionId}}",
+                            {{response.RequestId}},
+                            {{response.ErrorJson}} === null ? null : new Error({{response.ErrorJson}}),
+                            {{response.ResponseJson}}
+                        );
+                        """);
+                    madeProgress = true;
+                }
+
+                if (_engine.Evaluate("sandboxHost.pump()").AsBoolean())
+                {
+                    madeProgress = true;
+                }
+
+                if (!madeProgress)
+                {
+                    var delay = Task.Delay(TimeSpan.FromMilliseconds(100), cancellationToken);
+                    await Task.WhenAny(pendingRequests.Cast<Task>().Append(delay)).ConfigureAwait(false);
+                }
             }
-
-            if (watch.Elapsed >= _timeout)
+        }
+        finally
+        {
+            requestCancellation.Cancel();
+            foreach (var task in pendingRequests)
             {
-                throw new WaitForEventTimeoutException(
-                    $"Waiting for {name}: " +
-                    _engine.Evaluate("sandboxHost.getEventNames()").AsString());
-            }
-
-            if (await ProcessPendingRequestAsync(executionId, cancellationToken).ConfigureAwait(false))
-            {
-                continue;
-            }
-
-            if (!_engine.Evaluate("sandboxHost.pump()").AsBoolean())
-            {
-                await Task.Delay(TimeSpan.FromMilliseconds(100), cancellationToken).ConfigureAwait(false);
+                _ = task.ContinueWith(completed => _ = completed.Exception,
+                    CancellationToken.None, TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
             }
         }
     }
 
-    private async Task<bool> ProcessPendingRequestAsync(string executionId, CancellationToken cancellationToken)
+    private async Task<SandboxHttpResult> SendSandboxRequestAsync(string json, CancellationToken cancellationToken)
     {
-        var json = _engine.Evaluate(
-            $"sandboxHost.getPendingRequest('{executionId}')").AsString();
-
-        if (json == "null")
-        {
-            return false;
-        }
-
         using var document = JsonDocument.Parse(json);
-
         var arguments = document.RootElement;
-
         if (arguments.GetArrayLength() != 5)
         {
             throw new InvalidOperationException("Unexpected sandbox HTTP request arguments.");
@@ -421,7 +452,6 @@ public sealed class PostmanSandbox : IDisposable
             }
 
             using var httpRequest = context.CreateHttpRequest();
-
             var stopwatch = Stopwatch.StartNew();
 
             using var cancellationTokenSource = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
@@ -440,26 +470,15 @@ public sealed class PostmanSandbox : IDisposable
 
             responseJson = JsonSerializer.Serialize(postmanResponse, PostmanConverter.Settings);
         }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-        {
-            throw;
-        }
         catch (Exception ex)
         {
             errorJson = JsonSerializer.Serialize(ex.Message);
         }
 
-        _engine.Execute($$"""
-        sandboxHost.receive(
-            "execution.response.{{executionId}}",
-            {{requestId}},
-            {{errorJson}} === null ? null : new Error({{errorJson}}),
-            {{responseJson}}
-        );
-        """);
-
-        return true;
+        return new SandboxHttpResult(requestId, responseJson, errorJson);
     }
+
+    private sealed record SandboxHttpResult(string RequestId, string ResponseJson, string ErrorJson);
 
     private const string HostJavascript = """
         const sandboxHost = (() => {
