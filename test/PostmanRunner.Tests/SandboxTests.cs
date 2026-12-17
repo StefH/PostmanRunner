@@ -1,6 +1,9 @@
 using Jint;
 using PostmanRunner.Models;
 using PostmanRunner.Schema;
+using WireMock.RequestBuilders;
+using WireMock.ResponseBuilders;
+using WireMock.Server;
 
 namespace PostmanRunner.Tests;
 
@@ -126,6 +129,69 @@ public class SandboxTests
 
         // Assert
         Assert.Equal("test-session-12345", context.GetVariable("my.Vars.SessionId"));
+    }
+
+    [Fact]
+    public void ExecuteScript_Should_Execute_SendRequest_And_Persist_Environment_Variable()
+    {
+        // Arrange
+        using var server = WireMockServer.Start();
+
+        server.Given(Request.Create()
+            .WithPath("/get")
+            .UsingGet())
+            .RespondWith(Response.Create()
+                .WithStatusCode(200)
+                .WithHeader("Content-Type", "application/json")
+                .WithBody("""{"message":"success"}"""));
+
+        using var httpClient = new HttpClient();
+
+        var sandbox = new PostmanSandbox(httpClient, TimeSpan.FromSeconds(30));
+
+        var javascript = $$"""
+            pm.sendRequest({
+                url: "{{server.Url}}/get",
+                method: "GET"
+            }, (err, response) => {
+                pm.test("No HTTP error", function () {
+                    pm.expect(err).to.equal(null);
+                });
+
+                pm.test("Response status is 200", function () {
+                    pm.expect(response.code).to.equal(200);
+                });
+
+                pm.environment.set("sendRequestCompleted", "true");
+            });
+            """;
+
+        // Act
+        var result = sandbox.ExecuteScript(javascript);
+
+        // Assert
+        Assert.NotNull(result);
+        Assert.True(result.Success, result.Error);
+        Assert.True(string.IsNullOrEmpty(result.Error));
+
+        Assert.Equal(2, result.Assertions.Count());
+
+        Assert.All(result.Assertions, assertion =>
+        {
+            Assert.True(assertion.Success, assertion.Error?.Message);
+        });
+
+        Assert.Single(server.FindLogEntries(Request.Create()
+            .WithPath("/get")
+            .UsingGet()));
+
+        var environmentVariables = result.Result
+            .GetProperty("environment")
+            .GetProperty("values")
+            .EnumerateArray();
+
+        var variable = Assert.Single(environmentVariables, x => x.GetProperty("key").GetString() == "sendRequestCompleted");
+        Assert.Equal("true", variable.GetProperty("value").GetString());
     }
 
     private static void AssertSuccessfulAssertion(PostmanAssertionResult assertion, string name)

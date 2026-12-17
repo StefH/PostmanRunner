@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Net.Http.Headers;
 using System.Text;
+using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using Microsoft.Extensions.Logging;
@@ -89,7 +90,7 @@ internal sealed partial class PostmanCollectionRunner(
         {
             using var httpClient = httpClientFactory.CreateClient(HttpClientName);
 
-            var sandbox = new PostmanSandbox();
+            var sandbox = new PostmanSandbox(httpClient, settings.WaitForEventTimeout);
             var context = new PostmanExecutionContext(environment, collection.Variable);
 
             var result = new PostmanCollectionResult
@@ -321,7 +322,7 @@ internal sealed partial class PostmanCollectionRunner(
         };
     }
 
-    private static HttpRequestMessage CreateHttpRequest(
+    internal static HttpRequestMessage CreateHttpRequest(
         PostmanRequestClass request,
         PostmanExecutionContext context)
     {
@@ -470,26 +471,39 @@ internal sealed partial class PostmanCollectionRunner(
     {
         var raw = ResolveVariables(body.Raw ?? string.Empty, context);
 
-        var mediaType = "text/plain";
-        var options = System.Text.Json.JsonSerializer.SerializeToElement(body.Options);
-
-        if (options.ValueKind == System.Text.Json.JsonValueKind.Object &&
-            options.TryGetProperty("raw", out var rawOptions) &&
-            rawOptions.ValueKind == System.Text.Json.JsonValueKind.Object &&
-            rawOptions.TryGetProperty("language", out var language) &&
-            language.ValueKind == System.Text.Json.JsonValueKind.String)
+        if (IsJsonBody(body))
         {
-            mediaType = language.GetString() switch
+            if (!string.IsNullOrWhiteSpace(raw))
             {
-                "json" => "application/json",
-                "xml" => "application/xml",
-                "html" => "text/html",
-                "javascript" => "application/javascript",
-                _ => "text/plain"
-            };
+                raw = RemoveJsonComments(raw);
+            }
+
+            return new StringContent(raw, Encoding.UTF8, "application/json");
         }
 
-        return new StringContent(raw, Encoding.UTF8, mediaType);
+        return new StringContent(raw, Encoding.UTF8);
+    }
+
+    private static bool IsJsonBody(PostmanBody body)
+    {
+        return body.Options?.TryGetValue("raw", out var rawOptions) == true &&
+               rawOptions is JsonElement { ValueKind: JsonValueKind.Object } element &&
+               element.TryGetProperty("language", out var language) &&
+               language.ValueKind == JsonValueKind.String &&
+               string.Equals(language.GetString(), "json", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static string RemoveJsonComments(string json)
+    {
+        using var document = JsonDocument.Parse(json, new JsonDocumentOptions
+        {
+            CommentHandling = JsonCommentHandling.Skip
+        });
+
+        return JsonSerializer.Serialize(document.RootElement, new JsonSerializerOptions
+        {
+            WriteIndented = true
+        });
     }
 
     private static FormUrlEncodedContent CreateUrlEncodedContent(
@@ -588,7 +602,7 @@ internal sealed partial class PostmanCollectionRunner(
         return new StringContent(payload.ToJsonString(), Encoding.UTF8, "application/json");
     }
 
-    private static PostmanResponseClass CreatePostmanResponse(
+    internal static PostmanResponseClass CreatePostmanResponse(
         HttpResponseMessage response,
         string responseBody,
         long responseTime)
@@ -610,12 +624,10 @@ internal sealed partial class PostmanCollectionRunner(
             Code = (int)response.StatusCode,
             Status = response.ReasonPhrase ?? string.Empty,
             Body = responseBody,
-
             Header = new PostmanHeaders
             {
                 AnythingArray = headers
             },
-
             ResponseTime = new PostmanResponseTime
             {
                 Double = responseTime
@@ -823,9 +835,7 @@ internal sealed partial class PostmanCollectionRunner(
                     "$isoTimestamp" => DateTime.UtcNow.ToString("O"),
                     "$randomInt" => Random.Shared.Next(0, 1001).ToString(),
 
-                    _ => Expand(context.GetVariable(key)
-                        ?? throw new InvalidOperationException(
-                            $"Postman variable '{key}' is not defined."))
+                    _ => Expand(context.GetVariable(key) ?? throw new InvalidOperationException($"Postman variable '{key}' is not defined."))
                 };
             }
             finally
