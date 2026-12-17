@@ -18,7 +18,6 @@ public sealed class PostmanSandbox : IDisposable
 
         const string requestDispatch = "t.dispatch(A,o.cursor,e,a,n)";
         const string scopedDispatch = "t.dispatch(A,o.cursor,e,a,n,{_variables:I._variables,environment:I.environment,collectionVariables:I.collectionVariables,globals:I.globals,data:I.data})";
-
         var index = bootcode.IndexOf(requestDispatch, StringComparison.Ordinal);
         if (index < 0 || bootcode.IndexOf(requestDispatch, index + requestDispatch.Length, StringComparison.Ordinal) >= 0)
         {
