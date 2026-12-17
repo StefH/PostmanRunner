@@ -38,6 +38,86 @@ public class PostmanExecutionContextTests
     }
 
     [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void CreateHttpRequest_AccumulatesRepeatedContentHeaders(bool hasBody)
+    {
+        // Arrange
+        var body = hasBody ? ", \"body\": { \"mode\": \"raw\", \"raw\": \"text\" }" : "";
+        var requestJson = $$$"""
+            {
+              "method": "POST",
+              "url": "https://example.com/",
+              "header": [
+                { "key": "Content-Language", "value": "ignored", "disabled": true },
+                { "key": "Content-Language", "value": "en" },
+                { "key": "{{headerName}}", "value": "fr" },
+                { "key": "X-Example", "value": "first" },
+                { "key": "X-Example", "value": "second" }
+              ]{{{body}}}
+            }
+            """;
+        var context = new PostmanExecutionContext
+        {
+            Request = JsonSerializer.Deserialize<PostmanRequestClass>(requestJson, PostmanConverter.Settings)!
+        };
+        context.Variables.Add(new PostmanVariable { Key = "headerName", Value = "content-language" });
+
+        // Act
+        using var request = context.CreateHttpRequest();
+
+        // Assert
+        Assert.Equal(["en", "fr"], request.Content!.Headers.GetValues("Content-Language"));
+        Assert.Equal(["first", "second"], request.Headers.GetValues("X-Example"));
+    }
+
+    [Fact]
+    public void CreateHttpRequest_ExplicitContentTypeReplacesGeneratedValue()
+    {
+        // Arrange
+        var context = new PostmanExecutionContext
+        {
+            Request = JsonSerializer.Deserialize<PostmanRequestClass>("""
+                {
+                  "method": "POST", "url": "https://example.com/",
+                  "header": [{ "key": "Content-Type", "value": "application/custom" }],
+                  "body": { "mode": "raw", "raw": "text" }
+                }
+                """, PostmanConverter.Settings)!
+        };
+
+        // Act
+        using var request = context.CreateHttpRequest();
+
+        // Assert
+        Assert.Equal("application/custom", Assert.Single(request.Content!.Headers.GetValues("Content-Type")));
+    }
+
+    [Fact]
+    public void CreateHttpRequest_MultipartContentTypePreservesGeneratedBoundary()
+    {
+        // Arrange
+        var context = new PostmanExecutionContext
+        {
+            Request = JsonSerializer.Deserialize<PostmanRequestClass>("""
+                {
+                  "method": "POST", "url": "https://example.com/",
+                  "header": [{ "key": "Content-Type", "value": "multipart/form-data" }],
+                  "body": { "mode": "formdata", "formdata": [{ "key": "field", "value": "value" }] }
+                }
+                """, PostmanConverter.Settings)!
+        };
+
+        // Act
+        using var request = context.CreateHttpRequest();
+
+        // Assert
+        var contentType = request.Content!.Headers.ContentType!;
+        Assert.Equal("multipart/form-data", contentType.MediaType);
+        Assert.False(string.IsNullOrEmpty(Assert.Single(contentType.Parameters, x => x.Name == "boundary").Value));
+    }
+
+    [Theory]
     [InlineData("{\"mode\":\"urlencoded\",\"urlencoded\":[{\"key\":\"field\",\"value\":\"{{value}}\"}]}", "field=resolved")]
     [InlineData("{\"mode\":\"formdata\",\"formdata\":[{\"key\":\"field\",\"value\":\"{{value}}\"}]}", "resolved")]
     [InlineData("{\"mode\":\"graphql\",\"graphql\":{\"query\":\"query {{value}}\"}}", "query resolved")]

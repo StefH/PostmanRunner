@@ -47,6 +47,8 @@ public sealed partial class PostmanExecutionContext
                 httpRequest.Content = CreateHttpContent(body);
             }
 
+            var explicitContentHeaders = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
             foreach (var header in GetHeaders(request.Header))
             {
                 if (header.Disabled == true)
@@ -77,7 +79,10 @@ public sealed partial class PostmanExecutionContext
                     continue;
                 }
 
-                httpRequest.Content.Headers.Remove(key);
+                if (explicitContentHeaders.Add(key))
+                {
+                    httpRequest.Content.Headers.Remove(key);
+                }
 
                 if (!httpRequest.Content.Headers.TryAddWithoutValidation(key, value))
                 {
@@ -304,7 +309,17 @@ public sealed partial class PostmanExecutionContext
             throw new InvalidOperationException("The Postman URL does not contain a host.");
         }
 
-        var result = string.IsNullOrWhiteSpace(urlClass.Protocol) ? host : $"{urlClass.Protocol}://{host}";
+        var protocol = urlClass.Protocol;
+        if (string.IsNullOrWhiteSpace(protocol) && !string.IsNullOrWhiteSpace(urlClass.Raw))
+        {
+            host = ResolveVariables(host);
+            if (!host.Contains("://", StringComparison.Ordinal))
+            {
+                protocol = GetRawProtocol(urlClass.Raw);
+            }
+        }
+
+        var result = string.IsNullOrWhiteSpace(protocol) ? host : $"{protocol}://{host}";
 
         if (!string.IsNullOrWhiteSpace(urlClass.Port))
         {
@@ -348,6 +363,33 @@ public sealed partial class PostmanExecutionContext
         }
 
         return result;
+    }
+
+    private string? GetRawProtocol(string raw)
+    {
+        var separator = raw.IndexOf("://", StringComparison.Ordinal);
+        if (separator > 0)
+        {
+            var prefix = raw[..separator];
+            if (!prefix.Contains('/') && !prefix.Contains('?') && !prefix.Contains('#'))
+            {
+                var protocol = ResolveVariables(prefix);
+                return Uri.CheckSchemeName(protocol) ? protocol : null;
+            }
+        }
+
+        var match = Constants.VariableRegex().Match(raw);
+        if (match.Success && match.Index == 0)
+        {
+            var value = ResolveVariables(match.Value);
+            if (Uri.TryCreate(value, UriKind.Absolute, out var uri) &&
+                value.Contains("://", StringComparison.Ordinal))
+            {
+                return uri.Scheme;
+            }
+        }
+
+        return null;
     }
 
     private string EncodeQueryComponent(string component)
