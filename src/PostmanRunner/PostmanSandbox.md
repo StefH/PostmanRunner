@@ -148,7 +148,9 @@ At this point the upstream sandbox is initialized. The `pm` object is created fo
 6. Reads the returned execution state, script errors, console events and assertions.
 7. Returns a `PostmanExecutionResult` to the caller.
 
-The C# host serializes access to an individual engine, including while awaiting `pm.sendRequest()` HTTP calls. Timer waits and HTTP I/O are asynchronous, and the cancellation token cancels gate waits, timer waits and in-flight HTTP calls; synchronous JavaScript execution remains subject to Jint's timeout. Construction and `Execute()` remain synchronous. Separate collection runs create separate sandbox instances to isolate JavaScript and variable state.
+The C# host serializes access to an individual engine, including while awaiting `pm.sendRequest()` HTTP calls. Each `pm.sendRequest()` resolves variables against a snapshot of the active local, iteration, environment, collection and global scopes taken at the time of the call, including earlier script mutations. Timer waits and HTTP I/O are asynchronous, and the cancellation token cancels gate waits, timer waits and in-flight HTTP calls; synchronous JavaScript execution remains subject to Jint's timeout. Construction and `Execute()` remain synchronous. Separate collection runs create separate sandbox instances to isolate JavaScript and variable state.
+
+The embedded, pinned bootcode's request dispatch is adapted at load time to include those scope snapshots. If the generated bootcode changes, verify and update the dispatch adaptation before replacing the resource; sandbox initialization fails explicitly when the expected dispatch is absent or ambiguous.
 
 Dispose the sandbox when finished to release its Jint engine and synchronization resources. `Dispose()` blocks until active execution finishes and rejects queued or new operations; do not call it from an in-flight operation or its HTTP callback. The injected `HttpClient` remains owned by the caller and is not disposed by the sandbox.
 

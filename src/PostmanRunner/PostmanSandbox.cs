@@ -14,7 +14,18 @@ public sealed class PostmanSandbox : IDisposable
     {
         using var stream = typeof(PostmanSandbox).Assembly.GetManifestResourceStream("PostmanRunner.Resources.postman-bootcode.js")!;
         using var reader = new StreamReader(stream);
-        return reader.ReadToEnd();
+        var bootcode = reader.ReadToEnd();
+
+        const string requestDispatch = "t.dispatch(A,o.cursor,e,a,n)";
+        const string scopedDispatch = "t.dispatch(A,o.cursor,e,a,n,{_variables:I._variables,environment:I.environment,collectionVariables:I.collectionVariables,globals:I.globals,data:I.data})";
+
+        var index = bootcode.IndexOf(requestDispatch, StringComparison.Ordinal);
+        if (index < 0 || bootcode.IndexOf(requestDispatch, index + requestDispatch.Length, StringComparison.Ordinal) >= 0)
+        {
+            throw new InvalidOperationException("The Postman sandbox request bridge is incompatible with the embedded bootcode.");
+        }
+
+        return bootcode[..index] + scopedDispatch + bootcode[(index + requestDispatch.Length)..];
     });
 
     private readonly Engine _engine;
@@ -321,13 +332,14 @@ public sealed class PostmanSandbox : IDisposable
 
         var arguments = document.RootElement;
 
-        if (arguments.GetArrayLength() != 4)
+        if (arguments.GetArrayLength() != 5)
         {
             throw new InvalidOperationException("Unexpected sandbox HTTP request arguments.");
         }
 
         var requestId = arguments[2].GetRawText();
         var requestJson = arguments[3].GetRawText();
+        var scopes = arguments[4];
 
         string responseJson = "null";
         string errorJson = "null";
@@ -344,6 +356,12 @@ public sealed class PostmanSandbox : IDisposable
                 ?? throw new InvalidOperationException("Invalid sandbox HTTP request.");
 
             var context = new PostmanExecutionContext { Request = request };
+            context.ApplyResult(scopes);
+            if (scopes.TryGetProperty("data", out var data) && data.ValueKind == JsonValueKind.Object)
+            {
+                context.IterationData = data.Deserialize<Dictionary<string, object?>>(PostmanConverter.Settings)
+                    ?? throw new InvalidOperationException("Unable to deserialize sandbox iteration data.");
+            }
 
             using var httpRequest = context.CreateHttpRequest();
 
@@ -449,7 +467,13 @@ public sealed class PostmanSandbox : IDisposable
                 },
 
                 dispatch(name, ...args) {
-                    events.push({ name, args });
+                    if (name.startsWith('execution.request.')) {
+                        const scopes = serialize(args.pop());
+                        events.push({ name, args, scopes });
+                    }
+                    else {
+                        events.push({ name, args });
+                    }
                 }
             };
 
@@ -590,11 +614,11 @@ public sealed class PostmanSandbox : IDisposable
 
                     processedRequests.add(event);
 
-                    return serialize(event.args);
+                    return serialize([...event.args, JSON.parse(event.scopes)]);
                 },
 
                 getEvents() {
-                    return serialize(events);
+                    return serialize(events.map(({ name, args }) => ({ name, args })));
                 },
 
                 getConsoleEvents() {

@@ -155,7 +155,7 @@ public class UrlEscapingTests
               }]
             }
             """;
-        return PostmanCollection.FromJson(collectionJson)
-            ?? throw new InvalidOperationException("Invalid test collection.");
+
+        return PostmanCollection.FromJson(collectionJson)!;
     }
 }
