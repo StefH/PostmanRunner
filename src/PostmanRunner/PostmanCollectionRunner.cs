@@ -233,9 +233,8 @@ internal sealed class PostmanCollectionRunner(
             var requestStopwatch = Stopwatch.StartNew();
 
             logger.LogInformation("Calling {Name}", name);
-            using var response = await httpClientFactory
-                .CreateClient(HttpClientName)
-                .SendAsync(httpRequest, cancellationToken);
+            using var requestClient = httpClientFactory.CreateClient(HttpClientName);
+            using var response = await requestClient.SendAsync(httpRequest, cancellationToken);
 
             var responseBody = await response.Content.ReadAsStringAsync(cancellationToken);
             var responseTime = requestStopwatch.ElapsedMilliseconds;

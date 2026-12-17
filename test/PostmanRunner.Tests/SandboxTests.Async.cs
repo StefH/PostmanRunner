@@ -106,7 +106,6 @@ public partial class SandboxTests
         // Arrange
         using var sandbox = new PostmanSandbox(timeout: TimeSpan.FromSeconds(15));
         using var cancellation = new CancellationTokenSource();
-        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
 
         // Act
         var execution = sandbox.ExecuteScriptAsync("setTimeout(() => {}, 60000);", cancellationToken: cancellation.Token);
@@ -118,7 +117,7 @@ public partial class SandboxTests
         cancellation.Cancel();
 
         // Assert
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => execution.WaitAsync(timeout.Token));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => execution.WaitAsync(TimeSpan.FromSeconds(10)));
     }
 
     [Fact]

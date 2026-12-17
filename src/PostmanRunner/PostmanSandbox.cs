@@ -129,7 +129,7 @@ public sealed class PostmanSandbox : IDisposable
             };
 
             var scriptJson = JsonSerializer.Serialize(script);
-            var contextJson = JsonSerializer.Serialize(context ?? new { });
+            var contextJson = JsonSerializer.Serialize(context ?? new { }, PostmanConverter.Settings);
 
             _engine.Execute("sandboxHost.clearEvents();");
 
