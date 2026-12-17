@@ -61,13 +61,19 @@ public class PostmanExecutionContextTests
     [Fact]
     public void CreateHttpRequest_RejectsMissingUrlAndUndefinedVariables()
     {
+        // Arrange
         var context = new PostmanExecutionContext();
+
+        // Act & Assert
         var missingUrl = Assert.Throws<InvalidOperationException>(context.CreateHttpRequest);
         Assert.Equal("The Postman request does not contain a URL.", missingUrl.Message);
 
+        // Arrange
         context.Request = JsonSerializer.Deserialize<PostmanRequestClass>("""
             { "url": "https://example.com/{{missing}}" }
             """, PostmanConverter.Settings)!;
+
+        // Act & Assert
         var missingVariable = Assert.Throws<InvalidOperationException>(context.CreateHttpRequest);
         Assert.Equal("Postman variable 'missing' is not defined.", missingVariable.Message);
     }
@@ -75,6 +81,7 @@ public class PostmanExecutionContextTests
     [Fact]
     public void ResolveVariables_UsesScopePrecedenceAndExpandsNestedAndRepeatedReferences()
     {
+        // Arrange
         var environment = new PostmanEnvironment();
         environment.SetVariable("name", "environment");
         environment.SetVariable("nested", "hello {{name}}");
@@ -84,18 +91,25 @@ public class PostmanExecutionContextTests
         context.IterationData["name"] = "iteration";
         context.Variables.Add(new PostmanVariable { Key = "name", Value = "local" });
 
+        // Act & Assert
         Assert.Equal("hello local / local", context.ResolveVariables("{{nested}} / {{name}}"));
+
+        // Arrange
         context.Variables.Clear();
+
+        // Act & Assert
         Assert.Equal("hello iteration", context.ResolveVariables("{{nested}}"));
     }
 
     [Fact]
     public void ResolveVariables_ThrowsForUndefinedAndCyclicVariables()
     {
+        // Arrange
         var context = new PostmanExecutionContext();
         context.Variables.Add(new PostmanVariable { Key = "a", Value = "{{b}}" });
         context.Variables.Add(new PostmanVariable { Key = "b", Value = "{{a}}" });
 
+        // Act & Assert
         var missing = Assert.Throws<InvalidOperationException>(() => context.ResolveVariables("{{missing}}"));
         Assert.Equal("Postman variable 'missing' is not defined.", missing.Message);
         var cycle = Assert.Throws<InvalidOperationException>(() => context.ResolveVariables("{{a}}"));
@@ -106,14 +120,20 @@ public class PostmanExecutionContextTests
     [Fact]
     public void ResolveVariables_EnforcesMaximumExpansionDepth()
     {
+        // Arrange
         var context = new PostmanExecutionContext();
         for (var i = 0; i < PostmanRunSettings.MaxDepth; i++)
         {
             context.Variables.Add(new PostmanVariable { Key = $"v{i}", Value = i == PostmanRunSettings.MaxDepth - 1 ? "done" : $"{{{{v{i + 1}}}}}" });
         }
 
+        // Act & Assert
         Assert.Equal("done", context.ResolveVariables("{{v0}}"));
+
+        // Arrange
         context.Variables.Add(new PostmanVariable { Key = "start", Value = "{{v0}}" });
+
+        // Act & Assert
         var error = Assert.Throws<InvalidOperationException>(() => context.ResolveVariables("{{start}}"));
         Assert.Equal("Postman variable expansion exceeded the maximum depth.", error.Message);
     }
@@ -121,7 +141,10 @@ public class PostmanExecutionContextTests
     [Fact]
     public void ResolveVariables_SupportsDynamicVariables()
     {
+        // Arrange
         var context = new PostmanExecutionContext();
+
+        // Act & Assert
         Assert.True(Guid.TryParse(context.ResolveVariables("{{$guid}}"), out _));
         Assert.True(Guid.TryParse(context.ResolveVariables("{{$randomUUID}}"), out _));
         Assert.True(long.TryParse(context.ResolveVariables("{{$timestamp}}"), out var timestamp));

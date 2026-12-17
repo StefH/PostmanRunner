@@ -23,7 +23,7 @@ public sealed class PostmanSandbox
 
     private readonly TimeSpan _timeout;
 
-    private readonly Lock _syncRoot = new();
+    private readonly SemaphoreSlim _syncRoot = new(1, 1);
 
     public PostmanSandbox(HttpClient? httpClient = null, TimeSpan? timeout = null)
     {
@@ -44,26 +44,36 @@ public sealed class PostmanSandbox
 
         _engine.Execute("sandboxHost.receive('initialize', {});");
 
-        WaitForEvent("initialize");
+        WaitForInitialization();
 
         _engine.Execute("sandboxHost.clearEvents();");
     }
 
     public JsValue Execute(string javascript)
     {
-        lock (_syncRoot)
+        _syncRoot.Wait();
+
+        try
         {
             return _engine.Evaluate(javascript);
         }
+        finally
+        {
+            _syncRoot.Release();
+        }
     }
 
-    public PostmanExecutionResult ExecuteScript(
+    public async Task<PostmanExecutionResult> ExecuteScriptAsync(
         string javascript,
         object? context = null,
-        string listen = "prerequest")
+        string listen = "prerequest",
+        CancellationToken cancellationToken = default)
     {
-        lock (_syncRoot)
+        await _syncRoot.WaitAsync(cancellationToken).ConfigureAwait(false);
+
+        try
         {
+            cancellationToken.ThrowIfCancellationRequested();
             var executionId = Guid.NewGuid().ToString("N");
             var resultEvent = $"execution.result.{executionId}";
 
@@ -92,7 +102,7 @@ public sealed class PostmanSandbox
                 );
                 """);
 
-            WaitForEvent(resultEvent, executionId);
+            await WaitForEventAsync(resultEvent, executionId, cancellationToken).ConfigureAwait(false);
 
             var error = GetExecutionError(executionId);
 
@@ -110,6 +120,10 @@ public sealed class PostmanSandbox
                 Events = JsonSerializer.Deserialize<PostmanSandboxEvent[]>(eventsJson) ?? []
             };
         }
+        finally
+        {
+            _syncRoot.Release();
+        }
     }
 
     private string GetExecutionError(string executionId)
@@ -124,26 +138,19 @@ public sealed class PostmanSandbox
         return document.RootElement.Clone();
     }
 
-    private void WaitForEvent(string name, string? executionId = null)
+    private void WaitForInitialization()
     {
         var watch = Stopwatch.StartNew();
 
-        while (!_engine.Evaluate($"sandboxHost.hasEvent('{name}')").AsBoolean())
+        while (!_engine.Evaluate("sandboxHost.hasEvent('initialize')").AsBoolean())
         {
             if (watch.Elapsed >= _timeout)
             {
                 throw new WaitForEventTimeoutException(
-                    $"Waiting for {name}: " +
+                    "Waiting for initialize: " +
                     _engine.Evaluate("sandboxHost.getEventNames()").AsString());
             }
 
-            // Handle HTTP requests initiated by pm.sendRequest().
-            if (executionId is not null && ProcessPendingRequest(executionId))
-            {
-                continue;
-            }
-
-            // Process pending JavaScript timers.
             if (!_engine.Evaluate("sandboxHost.pump()").AsBoolean())
             {
                 Thread.Sleep(100);
@@ -151,7 +158,39 @@ public sealed class PostmanSandbox
         }
     }
 
-    private bool ProcessPendingRequest(string executionId)
+    private async Task WaitForEventAsync(string name, string executionId, CancellationToken cancellationToken)
+    {
+        var watch = Stopwatch.StartNew();
+
+        while (true)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+
+            if (_engine.Evaluate($"sandboxHost.hasEvent('{name}')").AsBoolean())
+            {
+                return;
+            }
+
+            if (watch.Elapsed >= _timeout)
+            {
+                throw new WaitForEventTimeoutException(
+                    $"Waiting for {name}: " +
+                    _engine.Evaluate("sandboxHost.getEventNames()").AsString());
+            }
+
+            if (await ProcessPendingRequestAsync(executionId, cancellationToken).ConfigureAwait(false))
+            {
+                continue;
+            }
+
+            if (!_engine.Evaluate("sandboxHost.pump()").AsBoolean())
+            {
+                await Task.Delay(TimeSpan.FromMilliseconds(100), cancellationToken).ConfigureAwait(false);
+            }
+        }
+    }
+
+    private async Task<bool> ProcessPendingRequestAsync(string executionId, CancellationToken cancellationToken)
     {
         var json = _engine.Evaluate(
             $"sandboxHost.getPendingRequest('{executionId}')").AsString();
@@ -193,22 +232,25 @@ public sealed class PostmanSandbox
 
             var stopwatch = Stopwatch.StartNew();
 
-            using var cancellationTokenSource = new CancellationTokenSource(_timeout);
+            using var cancellationTokenSource = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            cancellationTokenSource.CancelAfter(_timeout);
 
-            using var response = _httpClient
+            using var response = await _httpClient
                 .SendAsync(httpRequest, cancellationTokenSource.Token)
-                .GetAwaiter()
-                .GetResult();
+                .ConfigureAwait(false);
 
-            var responseBody = response.Content
+            var responseBody = await response.Content
                 .ReadAsStringAsync(cancellationTokenSource.Token)
-                .GetAwaiter()
-                .GetResult();
+                .ConfigureAwait(false);
 
             var postmanResponse = PostmanResponseBuilder.CreatePostmanResponse(
                 response, responseBody, stopwatch.ElapsedMilliseconds);
 
             responseJson = JsonSerializer.Serialize(postmanResponse, PostmanConverter.Settings);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
         }
         catch (Exception ex)
         {

@@ -29,14 +29,14 @@ public class SandboxTests
     }
 
     [Fact]
-    public void CollectionVariableFunction_CanValidateResponseAndPersistSessionId()
+    public async Task CollectionVariableFunction_CanValidateResponseAndPersistSessionId()
     {
         // Arrange
         var sandbox = new PostmanSandbox();
         var context = new PostmanExecutionContext();
 
         // Act
-        var preRequestResult = sandbox.ExecuteScript("""
+        var preRequestResult = await sandbox.ExecuteScriptAsync("""
             function myUtils() {
                 function verifyResponseJsonSchema() {
                     const schema = {
@@ -71,7 +71,7 @@ public class SandboxTests
         context.Response = CreateResponse();
 
         // Act
-        var postResponseResult = sandbox.ExecuteScript("""
+        var postResponseResult = await sandbox.ExecuteScriptAsync("""
             const myUtils = eval(`(${pm.collectionVariables.get('my-utils')})()`);
 
             pm.test("check http status", function () {
@@ -100,14 +100,14 @@ public class SandboxTests
     }
 
     [Fact]
-    public void ResponseScript_CanCheckStatusAndPersistEnvironmentVariable()
+    public async Task ResponseScript_CanCheckStatusAndPersistEnvironmentVariable()
     {
         // Arrange
         var sandbox = new PostmanSandbox();
         var context = new PostmanExecutionContext { Response = CreateResponse() };
 
         // Act
-        var execution = sandbox.ExecuteScript("""
+        var execution = await sandbox.ExecuteScriptAsync("""
             pm.test("Check response status", function () {
                 pm.response.to.have.status(200);
             });
@@ -132,7 +132,7 @@ public class SandboxTests
     }
 
     [Fact]
-    public void ExecuteScript_Should_Execute_SendRequest_And_Persist_Environment_Variable()
+    public async Task ExecuteScriptAsync_Should_Execute_SendRequest_And_Persist_Environment_Variable()
     {
         // Arrange
         using var server = WireMockServer.Start();
@@ -167,7 +167,7 @@ public class SandboxTests
             """;
 
         // Act
-        var result = sandbox.ExecuteScript(javascript);
+        var result = await sandbox.ExecuteScriptAsync(javascript);
 
         // Assert
         Assert.NotNull(result);

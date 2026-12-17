@@ -213,7 +213,7 @@ internal sealed class PostmanCollectionRunner(
             {
                 cancellationToken.ThrowIfCancellationRequested();
 
-                var scriptResult = ExecuteScript(script, sandbox, context);
+                var scriptResult = await ExecuteScriptAsync(script, sandbox, context, cancellationToken);
 
                 result.Scripts.Add(scriptResult);
 
@@ -252,7 +252,7 @@ internal sealed class PostmanCollectionRunner(
             {
                 cancellationToken.ThrowIfCancellationRequested();
 
-                var scriptResult = ExecuteScript(script, sandbox, context);
+                var scriptResult = await ExecuteScriptAsync(script, sandbox, context, cancellationToken);
 
                 result.Scripts.Add(scriptResult);
             }
@@ -299,12 +299,13 @@ internal sealed class PostmanCollectionRunner(
         throw new InvalidOperationException("Invalid Postman request definition.");
     }
 
-    private static PostmanScriptResult ExecuteScript(
+    private static async Task<PostmanScriptResult> ExecuteScriptAsync(
         ScriptDefinition script,
         PostmanSandbox sandbox,
-        PostmanExecutionContext context)
+        PostmanExecutionContext context,
+        CancellationToken cancellationToken)
     {
-        var execution = sandbox.ExecuteScript(script.Code, context.ToJson(), script.Listen);
+        var execution = await sandbox.ExecuteScriptAsync(script.Code, context.ToJson(), script.Listen, cancellationToken);
 
         context.ApplyResult(execution.Result);
 

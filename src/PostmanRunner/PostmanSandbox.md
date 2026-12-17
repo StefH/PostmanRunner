@@ -131,14 +131,14 @@ _engine.Execute(
     "postman-bootcode-wrapped.js");
 
 _engine.Execute("sandboxHost.receive('initialize', {});");
-WaitForEvent("initialize");
+WaitForInitialization();
 ```
 
 At this point the upstream sandbox is initialized. The `pm` object is created for each Postman script execution, rather than being a permanent global available to arbitrary `Evaluate` calls.
 
 ## Executing a script
 
-`ExecuteScript(string javascript, object? context = null, string listen = "prerequest")` performs the following operations:
+`ExecuteScriptAsync(string javascript, object? context = null, string listen = "prerequest", CancellationToken cancellationToken = default)` performs the following operations:
 
 1. Generates a unique execution ID.
 2. Creates a Postman event definition containing the script lines and the execution phase (`prerequest` or `test`).
@@ -148,7 +148,7 @@ At this point the upstream sandbox is initialized. The `pm` object is created fo
 6. Reads the returned execution state, script errors, console events and assertions.
 7. Returns a `PostmanExecutionResult` to the caller.
 
-The C# host serializes access to an individual engine. Separate collection runs create separate sandbox instances to isolate JavaScript and variable state.
+The C# host serializes access to an individual engine, including while awaiting `pm.sendRequest()` HTTP calls. Timer waits and HTTP I/O are asynchronous, and the cancellation token cancels gate waits, timer waits and in-flight HTTP calls; synchronous JavaScript execution remains subject to Jint's timeout. Construction and `Execute()` remain synchronous. Separate collection runs create separate sandbox instances to isolate JavaScript and variable state.
 
 ## Execution context and collection runner
 
@@ -168,7 +168,7 @@ For each request in the selected API folder, the runner:
 6. Applies updated variables and collects assertion results.
 7. Waits for the configured `PostmanRunSettings.DelayBetweenRequests` (200 ms by default, in the current runner also after the final request).
 
-The sandbox itself does not send the main HTTP request. The C# collection runner owns HTTP execution, logging, cancellation between scripts and during HTTP calls/delays, and request sequencing.
+The sandbox itself does not send the main HTTP request. The C# collection runner owns HTTP execution, logging, cancellation during script waits and HTTP calls/delays, and request sequencing.
 
 ### Variable persistence
 
@@ -194,7 +194,7 @@ The sandbox emits both `execution.assertion` and `execution.assertion.{execution
 ```csharp
 var sandbox = new PostmanSandbox();
 
-var result = sandbox.ExecuteScript("""
+var result = await sandbox.ExecuteScriptAsync("""
     pm.test("Check arithmetic", () => {
         pm.expect(1 + 1).to.equal(2);
     });
