@@ -150,7 +150,9 @@ At this point the upstream sandbox is initialized. The `pm` object is created fo
 
 The C# host serializes access to an individual engine, including while awaiting `pm.sendRequest()` HTTP calls. Each `pm.sendRequest()` resolves variables against a snapshot of the active local, iteration, environment, collection and global scopes taken at the time of the call, including earlier script mutations. Timer waits and HTTP I/O are asynchronous, and the cancellation token cancels gate waits, timer waits and in-flight HTTP calls; synchronous JavaScript execution remains subject to Jint's timeout. Construction and `Execute()` remain synchronous. Separate collection runs create separate sandbox instances to isolate JavaScript and variable state.
 
-The embedded, pinned bootcode's request dispatch is adapted at load time to include those scope snapshots. If the generated bootcode changes, verify and update the dispatch adaptation before replacing the resource; sandbox initialization fails explicitly when the expected dispatch is absent or ambiguous.
+When an execution is interrupted, the host aborts it and waits for timer and listener cleanup before allowing another operation. If cleanup cannot be confirmed, the original error is propagated with the cleanup exception in `Exception.Data["PostmanSandbox.CleanupError"]`, and the sandbox rejects subsequent executions; dispose it and create a new instance.
+
+The embedded, pinned bootcode's request dispatch is adapted at load time to include those scope snapshots. Its abort handler is also adapted to run the upstream completion and listener cleanup. If the generated bootcode changes, verify and update both adaptations before replacing the resource; sandbox initialization fails explicitly when either expected bridge is absent or ambiguous.
 
 Dispose the sandbox when finished to release its Jint engine and synchronization resources. `Dispose()` blocks until active execution finishes and rejects queued or new operations; do not call it from an in-flight operation or its HTTP callback. The injected `HttpClient` remains owned by the caller and is not disposed by the sandbox.
 

@@ -25,7 +25,18 @@ public sealed class PostmanSandbox : IDisposable
             throw new InvalidOperationException("The Postman sandbox request bridge is incompatible with the embedded bootcode.");
         }
 
-        return bootcode[..index] + scopedDispatch + bootcode[(index + requestDispatch.Length)..];
+        bootcode = bootcode[..index] + scopedDispatch + bootcode[(index + requestDispatch.Length)..];
+
+        // Upstream's silent abort skips listener disposal and the completion event.
+        const string abortDispatch = "t.on(P,function(){U.terminate(null,!0)})";
+        const string abortWithCleanup = "t.on(P,function(){U.terminate(null)})";
+        index = bootcode.IndexOf(abortDispatch, StringComparison.Ordinal);
+        if (index < 0 || bootcode.IndexOf(abortDispatch, index + abortDispatch.Length, StringComparison.Ordinal) >= 0)
+        {
+            throw new InvalidOperationException("The Postman sandbox abort bridge is incompatible with the embedded bootcode.");
+        }
+
+        return bootcode[..index] + abortWithCleanup + bootcode[(index + abortDispatch.Length)..];
     });
 
     private readonly Engine _engine;
@@ -43,6 +54,8 @@ public sealed class PostmanSandbox : IDisposable
     private bool _disposeCompleted;
 
     private int _operations;
+
+    private Exception? _executionCleanupError;
 
     public PostmanSandbox(HttpClient? httpClient = null, TimeSpan? timeout = null)
     {
@@ -95,6 +108,7 @@ public sealed class PostmanSandbox : IDisposable
             try
             {
                 ThrowIfDisposed();
+                ThrowIfExecutionCleanupFailed();
                 return _engine.Evaluate(javascript);
             }
             finally
@@ -124,6 +138,7 @@ public sealed class PostmanSandbox : IDisposable
             acquired = true;
 
             ThrowIfDisposed();
+            ThrowIfExecutionCleanupFailed();
             cancellationToken.ThrowIfCancellationRequested();
 
             var executionId = Guid.NewGuid().ToString("N");
@@ -144,17 +159,34 @@ public sealed class PostmanSandbox : IDisposable
 
             _engine.Execute("sandboxHost.clearEvents();");
 
-            _engine.Execute($$"""
-                sandboxHost.receive(
-                    "execute",
-                    "{{executionId}}",
-                    {{scriptJson}},
-                    {{contextJson}},
-                    { allowSkipRequest: false }
-                );
-                """);
+            try
+            {
+                _engine.Execute($$"""
+                    sandboxHost.receive(
+                        "execute",
+                        "{{executionId}}",
+                        {{scriptJson}},
+                        {{contextJson}},
+                        { allowSkipRequest: false }
+                    );
+                    """);
 
-            await WaitForEventAsync(resultEvent, executionId, cancellationToken).ConfigureAwait(false);
+                await WaitForEventAsync(resultEvent, executionId, cancellationToken).ConfigureAwait(false);
+            }
+            catch (Exception executionError)
+            {
+                try
+                {
+                    AbortExecution(executionId, resultEvent);
+                }
+                catch (Exception cleanupError)
+                {
+                    _executionCleanupError = cleanupError;
+                    executionError.Data["PostmanSandbox.CleanupError"] = cleanupError;
+                }
+
+                throw;
+            }
 
             var error = GetExecutionError(executionId);
 
@@ -251,6 +283,31 @@ public sealed class PostmanSandbox : IDisposable
         lock (_lifetimeLock)
         {
             ObjectDisposedException.ThrowIf(_disposed, this);
+        }
+    }
+
+    private void AbortExecution(string executionId, string resultEvent)
+    {
+        if (!_engine.Evaluate($"sandboxHost.hasEvent('{resultEvent}')").AsBoolean())
+        {
+            _engine.Execute($"sandboxHost.receive('execution.abort.{executionId}');");
+        }
+
+        var watch = Stopwatch.StartNew();
+        while (!_engine.Evaluate($"sandboxHost.hasEvent('{resultEvent}')").AsBoolean())
+        {
+            if (watch.Elapsed >= _timeout || !_engine.Evaluate("sandboxHost.pump()").AsBoolean())
+            {
+                throw new InvalidOperationException("Unable to abort the interrupted Postman script.");
+            }
+        }
+    }
+
+    private void ThrowIfExecutionCleanupFailed()
+    {
+        if (_executionCleanupError is not null)
+        {
+            throw new InvalidOperationException("The Postman sandbox cannot be reused because cleanup of an interrupted script failed.", _executionCleanupError);
         }
     }
 

@@ -121,6 +121,76 @@ public partial class SandboxTests
     }
 
     [Fact]
+    public async Task ExecuteScriptAsync_CancelledTimerCannotAffectNextScript()
+    {
+        // Arrange
+        using var sandbox = new PostmanSandbox(timeout: TimeSpan.FromSeconds(10));
+        using var cancellation = new CancellationTokenSource();
+        var interrupted = sandbox.ExecuteScriptAsync("setTimeout(() => { throw new Error('stale callback'); }, 300);", cancellationToken: cancellation.Token);
+
+        // Act
+        cancellation.Cancel();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => interrupted);
+        var next = await sandbox.ExecuteScriptAsync("""
+            setTimeout(() => pm.test('next', () => pm.expect(true).to.equal(true)), 600);
+            """);
+
+        // Assert
+        Assert.True(next.Success, next.Error);
+        Assert.True(Assert.Single(next.Assertions).Success);
+    }
+
+    [Fact]
+    public async Task ExecuteScriptAsync_TimedOutTimerCannotAffectNextScript()
+    {
+        // Arrange
+        using var sandbox = new PostmanSandbox(timeout: TimeSpan.FromSeconds(2));
+
+        // Act
+        await Assert.ThrowsAsync<PostmanRunner.Exceptions.WaitForEventTimeoutException>(() => sandbox.ExecuteScriptAsync(
+            "setTimeout(() => { throw new Error('stale callback'); }, 3000);"));
+        var next = await sandbox.ExecuteScriptAsync("""
+            setTimeout(() => pm.test('next', () => pm.expect(true).to.equal(true)), 1300);
+            """);
+
+        // Assert
+        Assert.True(next.Success, next.Error);
+        Assert.True(Assert.Single(next.Assertions).Success);
+    }
+
+    [Fact]
+    public async Task ExecuteScriptAsync_FailedAbortPreventsReuse()
+    {
+        // Arrange
+        using var sandbox = new PostmanSandbox(timeout: TimeSpan.FromSeconds(10));
+        using var cancellation = new CancellationTokenSource();
+        sandbox.Execute("""
+            {
+                const receive = sandboxHost.receive;
+                sandboxHost.receive = function(name, ...args) {
+                    if (!name.startsWith('execution.abort.')) {
+                        return receive.call(this, name, ...args);
+                    }
+                };
+            }
+            """);
+        var interrupted = sandbox.ExecuteScriptAsync("setTimeout(() => {}, 60000);", cancellationToken: cancellation.Token);
+
+        // Act
+        cancellation.Cancel();
+        var interruption = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => interrupted);
+
+        // Assert
+        var executeError = Assert.Throws<InvalidOperationException>(() => sandbox.Execute("1 + 1"));
+        var scriptError = await Assert.ThrowsAsync<InvalidOperationException>(() => sandbox.ExecuteScriptAsync(""));
+        Assert.Contains("cannot be reused", executeError.Message);
+        Assert.NotNull(executeError.InnerException);
+        Assert.Same(executeError.InnerException, interruption.Data["PostmanSandbox.CleanupError"]);
+        Assert.Contains("cannot be reused", scriptError.Message);
+        Assert.NotNull(scriptError.InnerException);
+    }
+
+    [Fact]
     public async Task ExecuteScriptAsync_HttpFailureReachesCallback()
     {
         // Arrange
