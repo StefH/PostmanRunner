@@ -5,7 +5,7 @@ using PostmanRunner.Models;
 
 namespace PostmanRunner.Tests;
 
-public class SandboxAsyncTests
+public partial class SandboxTests
 {
     private const string SendRequestScript = """
         pm.sendRequest('https://example.test/', (err, response) => {
@@ -22,7 +22,7 @@ public class SandboxAsyncTests
         // Arrange
         using var handler = new PendingHandler();
         using var client = new HttpClient(handler);
-        var sandbox = new PostmanSandbox(client, TimeSpan.FromSeconds(15));
+        using var sandbox = new PostmanSandbox(client, TimeSpan.FromSeconds(15));
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
 
         // Act
@@ -71,7 +71,7 @@ public class SandboxAsyncTests
         // Arrange
         using var handler = new PendingHandler();
         using var client = new HttpClient(handler);
-        var sandbox = new PostmanSandbox(client, TimeSpan.FromSeconds(15));
+        using var sandbox = new PostmanSandbox(client, TimeSpan.FromSeconds(15));
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
         using var activeCancellation = new CancellationTokenSource();
         using var queuedCancellation = new CancellationTokenSource();
@@ -104,7 +104,7 @@ public class SandboxAsyncTests
     public async Task ExecuteScriptAsync_CancellationInterruptsTimerWait()
     {
         // Arrange
-        var sandbox = new PostmanSandbox(timeout: TimeSpan.FromSeconds(15));
+        using var sandbox = new PostmanSandbox(timeout: TimeSpan.FromSeconds(15));
         using var cancellation = new CancellationTokenSource();
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
 
@@ -125,7 +125,7 @@ public class SandboxAsyncTests
     public async Task ExecuteScriptAsync_HttpFailureReachesCallback()
     {
         // Arrange
-        var sandbox = new PostmanSandbox();
+        using var sandbox = new PostmanSandbox();
 
         // Act
         var result = await sandbox.ExecuteScriptAsync("""

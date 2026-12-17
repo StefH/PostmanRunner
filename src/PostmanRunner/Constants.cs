@@ -4,6 +4,8 @@ namespace PostmanRunner;
 
 internal static partial class Constants
 {
-    [GeneratedRegex(@"\{\{([^{}]+)\}\}")]
+    private const int RegexTimeoutMilliseconds = 100;
+
+    [GeneratedRegex(@"\{\{([^{}]+)\}\}", RegexOptions.None, RegexTimeoutMilliseconds)]
     internal static partial Regex VariableRegex();
 }

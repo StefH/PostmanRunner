@@ -8,7 +8,7 @@ using PostmanRunner.Schema;
 
 namespace PostmanRunner;
 
-public sealed class PostmanSandbox
+public sealed class PostmanSandbox : IDisposable
 {
     private static readonly Lazy<string> Bootcode = new(() =>
     {
@@ -25,6 +25,14 @@ public sealed class PostmanSandbox
 
     private readonly SemaphoreSlim _syncRoot = new(1, 1);
 
+    private readonly object _lifetimeLock = new();
+
+    private bool _disposed;
+
+    private bool _disposeCompleted;
+
+    private int _operations;
+
     public PostmanSandbox(HttpClient? httpClient = null, TimeSpan? timeout = null)
     {
         _httpClient = httpClient;
@@ -36,30 +44,56 @@ public sealed class PostmanSandbox
             o.RetainFunctionSourceText = true;
         });
 
-        _engine.Execute(HostJavascript, "postman-sandbox-host.js");
+        try
+        {
+            _engine.Execute(HostJavascript, "postman-sandbox-host.js");
 
-        _engine.Execute(
-            "(function (bridge) {\n" + Bootcode.Value + "\n}).call(globalThis, sandboxHost.bridge);",
-            "postman-bootcode-wrapped.js");
+            _engine.Execute(
+                "(function (bridge) {\n" + Bootcode.Value + "\n}).call(globalThis, sandboxHost.bridge);",
+                "postman-bootcode-wrapped.js");
 
-        _engine.Execute("sandboxHost.receive('initialize', {});");
+            _engine.Execute("sandboxHost.receive('initialize', {});");
 
-        WaitForInitialization();
+            WaitForInitialization();
 
-        _engine.Execute("sandboxHost.clearEvents();");
+            _engine.Execute("sandboxHost.clearEvents();");
+        }
+        catch
+        {
+            try
+            {
+                _engine.Dispose();
+            }
+            finally
+            {
+                _syncRoot.Dispose();
+            }
+
+            throw;
+        }
     }
 
     public JsValue Execute(string javascript)
     {
-        _syncRoot.Wait();
+        BeginOperation();
 
         try
         {
-            return _engine.Evaluate(javascript);
+            _syncRoot.Wait();
+
+            try
+            {
+                ThrowIfDisposed();
+                return _engine.Evaluate(javascript);
+            }
+            finally
+            {
+                _syncRoot.Release();
+            }
         }
         finally
         {
-            _syncRoot.Release();
+            EndOperation();
         }
     }
 
@@ -69,11 +103,18 @@ public sealed class PostmanSandbox
         string listen = "prerequest",
         CancellationToken cancellationToken = default)
     {
-        await _syncRoot.WaitAsync(cancellationToken).ConfigureAwait(false);
+        BeginOperation();
+
+        var acquired = false;
 
         try
         {
+            await _syncRoot.WaitAsync(cancellationToken).ConfigureAwait(false);
+            acquired = true;
+
+            ThrowIfDisposed();
             cancellationToken.ThrowIfCancellationRequested();
+
             var executionId = Guid.NewGuid().ToString("N");
             var resultEvent = $"execution.result.{executionId}";
 
@@ -122,7 +163,83 @@ public sealed class PostmanSandbox
         }
         finally
         {
-            _syncRoot.Release();
+            if (acquired)
+            {
+                _syncRoot.Release();
+            }
+
+            EndOperation();
+        }
+    }
+
+    public void Dispose()
+    {
+        lock (_lifetimeLock)
+        {
+            if (_disposed)
+            {
+                while (!_disposeCompleted)
+                {
+                    Monitor.Wait(_lifetimeLock);
+                }
+
+                return;
+            }
+
+            _disposed = true;
+
+            while (_operations != 0)
+            {
+                Monitor.Wait(_lifetimeLock);
+            }
+
+            try
+            {
+                _engine.Dispose();
+            }
+            finally
+            {
+                try
+                {
+                    _syncRoot.Dispose();
+                }
+                finally
+                {
+                    _disposeCompleted = true;
+                    Monitor.PulseAll(_lifetimeLock);
+                }
+            }
+        }
+    }
+
+    private void BeginOperation()
+    {
+        lock (_lifetimeLock)
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+
+            _operations++;
+        }
+    }
+
+    private void EndOperation()
+    {
+        lock (_lifetimeLock)
+        {
+            _operations--;
+
+            if (_operations == 0)
+            {
+                Monitor.PulseAll(_lifetimeLock);
+            }
+        }
+    }
+
+    private void ThrowIfDisposed()
+    {
+        lock (_lifetimeLock)
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
         }
     }
 

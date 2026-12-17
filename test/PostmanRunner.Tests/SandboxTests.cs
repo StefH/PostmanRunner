@@ -7,13 +7,13 @@ using WireMock.Server;
 
 namespace PostmanRunner.Tests;
 
-public class SandboxTests
+public partial class SandboxTests
 {
     [Fact]
     public void FunctionToString_WithDefaultEngine_ReturnsNativeRepresentation()
     {
         // Arrange
-        var engine = new Engine();
+        using var engine = new Engine();
 
         // Act
         var result = engine.Evaluate("""
@@ -32,7 +32,7 @@ public class SandboxTests
     public async Task CollectionVariableFunction_CanValidateResponseAndPersistSessionId()
     {
         // Arrange
-        var sandbox = new PostmanSandbox();
+        using var sandbox = new PostmanSandbox();
         var context = new PostmanExecutionContext();
 
         // Act
@@ -103,7 +103,7 @@ public class SandboxTests
     public async Task ResponseScript_CanCheckStatusAndPersistEnvironmentVariable()
     {
         // Arrange
-        var sandbox = new PostmanSandbox();
+        using var sandbox = new PostmanSandbox();
         var context = new PostmanExecutionContext { Response = CreateResponse() };
 
         // Act
@@ -147,7 +147,7 @@ public class SandboxTests
 
         using var httpClient = new HttpClient();
 
-        var sandbox = new PostmanSandbox(httpClient, TimeSpan.FromSeconds(30));
+        using var sandbox = new PostmanSandbox(httpClient, TimeSpan.FromSeconds(30));
 
         var javascript = $$"""
             pm.sendRequest({

@@ -86,7 +86,7 @@ internal sealed class PostmanCollectionRunner(
         {
             using var httpClient = httpClientFactory.CreateClient(HttpClientName);
 
-            var sandbox = new PostmanSandbox(httpClient, settings.WaitForEventTimeout);
+            using var sandbox = new PostmanSandbox(httpClient, settings.WaitForEventTimeout);
             var context = new PostmanExecutionContext(environment, collection.Variable);
 
             var result = new PostmanCollectionResult

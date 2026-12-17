@@ -150,6 +150,8 @@ At this point the upstream sandbox is initialized. The `pm` object is created fo
 
 The C# host serializes access to an individual engine, including while awaiting `pm.sendRequest()` HTTP calls. Timer waits and HTTP I/O are asynchronous, and the cancellation token cancels gate waits, timer waits and in-flight HTTP calls; synchronous JavaScript execution remains subject to Jint's timeout. Construction and `Execute()` remain synchronous. Separate collection runs create separate sandbox instances to isolate JavaScript and variable state.
 
+Dispose the sandbox when finished to release its Jint engine and synchronization resources. `Dispose()` blocks until active execution finishes and rejects queued or new operations; do not call it from an in-flight operation or its HTTP callback. The injected `HttpClient` remains owned by the caller and is not disposed by the sandbox.
+
 ## Execution context and collection runner
 
 `PostmanCollectionRunner` uses the strongly typed schema models under `Schema/`, including `PostmanCollection`, `PostmanEnvironment`, `PostmanItems`, `PostmanRequestClass` and `PostmanResponseClass`. It uses `PostmanConverter.Settings` when serializing schema types with custom union and enum converters.
@@ -192,7 +194,7 @@ The sandbox emits both `execution.assertion` and `execution.assertion.{execution
 ## Example usage
 
 ```csharp
-var sandbox = new PostmanSandbox();
+using var sandbox = new PostmanSandbox();
 
 var result = await sandbox.ExecuteScriptAsync("""
     pm.test("Check arithmetic", () => {

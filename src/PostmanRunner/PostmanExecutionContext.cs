@@ -81,8 +81,7 @@ public sealed partial class PostmanExecutionContext
         Globals = ReadVariables(result, "globals", Globals);
         Variables = ReadVariables(result, "_variables", Variables);
 
-        if (result.TryGetProperty("request", out var request) &&
-            request.ValueKind == JsonValueKind.Object)
+        if (result.TryGetProperty("request", out var request) &&            request.ValueKind == JsonValueKind.Object)
         {
             Request = request.Deserialize<PostmanRequestClass>(PostmanConverter.Settings)
                 ?? throw new InvalidOperationException("Unable to deserialize the modified Postman request.");
