@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using PostmanRunner.Models;
 using PostmanRunner.Schema;
 
 namespace PostmanRunner;
@@ -95,6 +96,46 @@ public sealed class PostmanExecutionContext
             ?? FindVariable(Environment, key)
             ?? FindVariable(CollectionVariables, key)
             ?? FindVariable(Globals, key);
+    }
+
+    public string ResolveVariables(string input)
+    {
+        var resolving = new HashSet<string>(StringComparer.Ordinal);
+
+        string Expand(string text) => Constants.VariableRegex().Replace(text, match =>
+        {
+            var key = match.Groups[1].Value;
+
+            if (resolving.Count >= PostmanRunSettings.MaxDepth)
+            {
+                throw new InvalidOperationException("Postman variable expansion exceeded the maximum depth.");
+            }
+
+            if (!resolving.Add(key))
+            {
+                throw new InvalidOperationException($"Cyclic Postman variable reference '{key}'.");
+            }
+
+            try
+            {
+                return key switch
+                {
+                    "$guid" => Guid.NewGuid().ToString(),
+                    "$randomUUID" => Guid.NewGuid().ToString(),
+                    "$timestamp" => DateTimeOffset.UtcNow.ToUnixTimeSeconds().ToString(),
+                    "$isoTimestamp" => DateTime.UtcNow.ToString("O"),
+                    "$randomInt" => Random.Shared.Next(0, 1001).ToString(),
+
+                    _ => Expand(GetVariable(key) ?? throw new InvalidOperationException($"Postman variable '{key}' is not defined."))
+                };
+            }
+            finally
+            {
+                resolving.Remove(key);
+            }
+        });
+
+        return Expand(input);
     }
 
     public void SetRequest(PostmanRequestClass request)

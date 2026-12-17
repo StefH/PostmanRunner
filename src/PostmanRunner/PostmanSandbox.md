@@ -172,6 +172,8 @@ The sandbox itself does not send the main HTTP request. The C# collection runner
 
 The verified sandbox execution result returns complete variable snapshots under `environment.values`, `collectionVariables.values`, `globals.values` and `_variables.values`. `PostmanExecutionContext.ApplyResult()` uses these snapshots to update its strongly typed runtime variable lists.
 
+Use `PostmanExecutionContext.ResolveVariables(input)` to expand `{{variable}}` references using the context's variable scopes, including nested references and supported dynamic variables. Undefined or cyclic references and expansions exceeding the maximum depth throw `InvalidOperationException`.
+
 For example, a post-response script can save a session ID for subsequent requests:
 
 ```javascript

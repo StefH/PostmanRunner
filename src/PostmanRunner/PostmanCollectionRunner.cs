@@ -11,7 +11,7 @@ using PostmanRunner.Schema;
 
 namespace PostmanRunner;
 
-internal sealed partial class PostmanCollectionRunner(
+internal sealed class PostmanCollectionRunner(
     IHttpClientFactory httpClientFactory,
     ILogger<PostmanCollectionRunner> logger) : IPostmanCollectionRunner
 {
@@ -339,7 +339,7 @@ internal sealed partial class PostmanCollectionRunner(
             throw new InvalidOperationException("The Postman request does not contain a URL.");
         }
 
-        var url = ResolveVariables(GetRawUrl(postmanUrl, context), context);
+        var url = context.ResolveVariables(GetRawUrl(postmanUrl, context));
 
         if (!Uri.TryCreate(url, UriKind.Absolute, out var uri))
         {
@@ -367,8 +367,8 @@ internal sealed partial class PostmanCollectionRunner(
                     continue;
                 }
 
-                var key = ResolveVariables(header.Key, context);
-                var value = ResolveVariables(header.Value ?? string.Empty, context);
+                var key = context.ResolveVariables(header.Key);
+                var value = context.ResolveVariables(header.Value ?? string.Empty);
 
                 if (string.IsNullOrWhiteSpace(key))
                 {
@@ -469,7 +469,7 @@ internal sealed partial class PostmanCollectionRunner(
         PostmanBody body,
         PostmanExecutionContext context)
     {
-        var raw = ResolveVariables(body.Raw ?? string.Empty, context);
+        var raw = context.ResolveVariables(body.Raw ?? string.Empty);
 
         if (IsJsonBody(body))
         {
@@ -513,8 +513,8 @@ internal sealed partial class PostmanCollectionRunner(
         var values = (body.Urlencoded ?? [])
             .Where(x => x.Disabled != true)
             .Select(x => new KeyValuePair<string, string>(
-                ResolveVariables(x.Key, context),
-                ResolveVariables(x.Value ?? string.Empty, context)));
+                context.ResolveVariables(x.Key),
+                context.ResolveVariables(x.Value ?? string.Empty)));
 
         return new FormUrlEncodedContent(values);
     }
@@ -539,8 +539,8 @@ internal sealed partial class PostmanCollectionRunner(
                     throw new NotSupportedException("Multipart file uploads are not supported.");
                 }
 
-                var key = ResolveVariables(field.Key, context);
-                var value = ResolveVariables(field.Value ?? string.Empty, context);
+                var key = context.ResolveVariables(field.Key);
+                var value = context.ResolveVariables(field.Value ?? string.Empty);
 
                 var fieldContent = new StringContent(value, Encoding.UTF8);
 
@@ -549,7 +549,7 @@ internal sealed partial class PostmanCollectionRunner(
                     if (!string.IsNullOrWhiteSpace(field.ContentType))
                     {
                         fieldContent.Headers.ContentType = MediaTypeHeaderValue.Parse(
-                            ResolveVariables(field.ContentType, context));
+                            context.ResolveVariables(field.ContentType));
                     }
 
                     content.Add(fieldContent, key);
@@ -578,7 +578,7 @@ internal sealed partial class PostmanCollectionRunner(
             ?? throw new InvalidOperationException("GraphQL request body is missing.");
 
         var query = graphql.TryGetValue("query", out var queryValue)
-            ? ResolveVariables(queryValue?.ToString() ?? string.Empty, context)
+            ? context.ResolveVariables(queryValue?.ToString() ?? string.Empty)
             : string.Empty;
 
         JsonNode? variables = new JsonObject();
@@ -589,7 +589,7 @@ internal sealed partial class PostmanCollectionRunner(
 
             if (!string.IsNullOrWhiteSpace(variablesJson))
             {
-                variables = JsonNode.Parse(ResolveVariables(variablesJson, context));
+                variables = JsonNode.Parse(context.ResolveVariables(variablesJson));
             }
         }
 
@@ -730,10 +730,10 @@ internal sealed partial class PostmanCollectionRunner(
             encoded.Append(Uri.EscapeDataString(component.AsSpan(start, end - start)));
         }
 
-        foreach (Match match in VariableRegex().Matches(component))
+        foreach (Match match in Constants.VariableRegex().Matches(component))
         {
             AppendLiteral(match.Index);
-            encoded.Append(Uri.EscapeDataString(ResolveVariables(match.Value, context)));
+            encoded.Append(Uri.EscapeDataString(context.ResolveVariables(match.Value)));
             literalStart = match.Index + match.Length;
         }
 
@@ -805,48 +805,6 @@ internal sealed partial class PostmanCollectionRunner(
         return string.Join("/", segments);
     }
 
-    private static string ResolveVariables(
-        string input,
-        PostmanExecutionContext context)
-    {
-        var resolving = new HashSet<string>(StringComparer.Ordinal);
-
-        string Expand(string text) => VariableRegex().Replace(text, match =>
-        {
-            var key = match.Groups[1].Value;
-
-            if (resolving.Count >= PostmanRunSettings.MaxDepth)
-            {
-                throw new InvalidOperationException("Postman variable expansion exceeded the maximum depth.");
-            }
-
-            if (!resolving.Add(key))
-            {
-                throw new InvalidOperationException($"Cyclic Postman variable reference '{key}'.");
-            }
-
-            try
-            {
-                return key switch
-                {
-                    "$guid" => Guid.NewGuid().ToString(),
-                    "$randomUUID" => Guid.NewGuid().ToString(),
-                    "$timestamp" => DateTimeOffset.UtcNow.ToUnixTimeSeconds().ToString(),
-                    "$isoTimestamp" => DateTime.UtcNow.ToString("O"),
-                    "$randomInt" => Random.Shared.Next(0, 1001).ToString(),
-
-                    _ => Expand(context.GetVariable(key) ?? throw new InvalidOperationException($"Postman variable '{key}' is not defined."))
-                };
-            }
-            finally
-            {
-                resolving.Remove(key);
-            }
-        });
-
-        return Expand(input);
-    }
-
     private static List<ScriptDefinition> ReadEvents(
         IEnumerable<PostmanEvent>? events,
         string source)
@@ -899,9 +857,6 @@ internal sealed partial class PostmanCollectionRunner(
             ? string.Join("\n", exec.StringArray)
             : string.Empty;
     }
-
-    [GeneratedRegex(@"\{\{([^{}]+)\}\}")]
-    private static partial Regex VariableRegex();
 
     private sealed record ScriptDefinition(string Source, string Listen, string Code);
 }
