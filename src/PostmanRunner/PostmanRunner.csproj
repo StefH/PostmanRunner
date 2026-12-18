@@ -1,10 +1,10 @@
 <Project Sdk="Microsoft.NET.Sdk">
 	<PropertyGroup>
 		<PackageId>PostmanRunner</PackageId>
-		<VersionPrefix>0.0.1-preview-01</VersionPrefix>
+		<VersionPrefix>0.0.1-preview-03</VersionPrefix>
 		<RootNamespace>PostmanRunner</RootNamespace>
 		<Authors>Stef Heyenrath</Authors>
-		<Company>PostmanRunner</Company>
+		<Company>Stef Heyenrath</Company>
 		<Product>PostmanRunner</Product>
 		<Copyright>Copyright (c) 2026 Stef Heyenrath</Copyright>
 		<PackageLicenseExpression>MIT</PackageLicenseExpression>

@@ -51,7 +51,7 @@ public partial class SandboxTests
         var events = result.Events.Where(x => x.Name.StartsWith("execution.request.", StringComparison.Ordinal)).ToArray();
         Assert.Equal(2, events.Length);
         Assert.All(events, entry => Assert.Equal(4, entry.Arguments.Count));
-        var requests = server.LogEntries.Select(x => x.RequestMessage!).ToArray();
+        var requests = server.LogEntries.Select(x => x.RequestMessage!).OrderBy(x => x.Path).ToArray();
         Assert.Equal(2, requests.Length);
         Assert.Equal("/environment-first", requests[0].Path);
         Assert.Equal("POST", requests[0].Method);

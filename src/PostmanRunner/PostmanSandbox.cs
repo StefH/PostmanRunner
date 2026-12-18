@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Text.Json;
 using Jint;
+using Jint.Constraints;
 using Jint.Native;
 using PostmanRunner.Exceptions;
 using PostmanRunner.Models;
@@ -44,6 +45,8 @@ public sealed class PostmanSandbox : IDisposable
 
     private readonly TimeSpan _timeout;
 
+    private readonly OperationDeadlineConstraint _executionDeadline = new();
+
     private readonly SemaphoreSlim _syncRoot = new(1, 1);
 
     private readonly object _lifetimeLock = new();
@@ -63,7 +66,7 @@ public sealed class PostmanSandbox : IDisposable
 
         _engine = new Engine(o =>
         {
-            o.TimeoutInterval(_timeout);
+            o.Constraint(_executionDeadline);
             o.RetainFunctionSourceText = true;
         });
 
@@ -108,7 +111,7 @@ public sealed class PostmanSandbox : IDisposable
             {
                 ThrowIfDisposed();
                 ThrowIfExecutionCleanupFailed();
-                return _engine.Evaluate(javascript);
+                return EvaluateWithTimeout(javascript);
             }
             finally
             {
@@ -156,11 +159,11 @@ public sealed class PostmanSandbox : IDisposable
             var scriptJson = JsonSerializer.Serialize(script);
             var contextJson = JsonSerializer.Serialize(context ?? new { }, PostmanConverter.Settings);
 
-            _engine.Execute("sandboxHost.clearEvents();");
+            ExecuteWithTimeout("sandboxHost.clearEvents();");
 
             try
             {
-                _engine.Execute($$"""
+                ExecuteWithTimeout($$"""
                     sandboxHost.receive(
                         "execute",
                         "{{executionId}}",
@@ -189,9 +192,9 @@ public sealed class PostmanSandbox : IDisposable
 
             var error = GetExecutionError(executionId);
 
-            var resultJson = _engine.Evaluate($"sandboxHost.getResult('{executionId}')").AsString();
-            var consoleJson = _engine.Evaluate("sandboxHost.getConsoleEvents()").AsString();
-            var eventsJson = _engine.Evaluate("sandboxHost.getEvents()").AsString();
+            var resultJson = EvaluateWithTimeout($"sandboxHost.getResult('{executionId}')").AsString();
+            var consoleJson = EvaluateWithTimeout("sandboxHost.getConsoleEvents()").AsString();
+            var eventsJson = EvaluateWithTimeout("sandboxHost.getEvents()").AsString();
 
             return new PostmanExecutionResult
             {
@@ -287,15 +290,16 @@ public sealed class PostmanSandbox : IDisposable
 
     private void AbortExecution(string executionId, string resultEvent)
     {
-        if (!_engine.Evaluate($"sandboxHost.hasEvent('{resultEvent}')").AsBoolean())
+        if (!EvaluateWithTimeout($"sandboxHost.hasEvent('{resultEvent}')").AsBoolean())
         {
-            _engine.Execute($"sandboxHost.receive('execution.abort.{executionId}');");
+            ExecuteWithTimeout("sandboxHost.clearTimers();");
+            ExecuteWithTimeout($"sandboxHost.receive('execution.abort.{executionId}');");
         }
 
         var watch = Stopwatch.StartNew();
-        while (!_engine.Evaluate($"sandboxHost.hasEvent('{resultEvent}')").AsBoolean())
+        while (!EvaluateWithTimeout($"sandboxHost.hasEvent('{resultEvent}')").AsBoolean())
         {
-            if (watch.Elapsed >= _timeout || !_engine.Evaluate("sandboxHost.pump()").AsBoolean())
+            if (watch.Elapsed >= _timeout || !EvaluateWithTimeout("sandboxHost.pump()").AsBoolean())
             {
                 throw new InvalidOperationException("Unable to abort the interrupted Postman script.");
             }
@@ -312,7 +316,35 @@ public sealed class PostmanSandbox : IDisposable
 
     private string GetExecutionError(string executionId)
     {
-        return _engine.Evaluate($"sandboxHost.getError('{executionId}')").AsString();
+        return EvaluateWithTimeout($"sandboxHost.getError('{executionId}')").AsString();
+    }
+
+    private JsValue EvaluateWithTimeout(string javascript)
+    {
+        return RunWithTimeout(() => _engine.Evaluate(javascript));
+    }
+
+    private void ExecuteWithTimeout(string javascript)
+    {
+        RunWithTimeout(() =>
+        {
+            _engine.Execute(javascript);
+            return true;
+        });
+    }
+
+    private T RunWithTimeout<T>(Func<T> operation)
+    {
+        _executionDeadline.Begin(_timeout);
+
+        try
+        {
+            return operation();
+        }
+        finally
+        {
+            _executionDeadline.End();
+        }
     }
 
     private static JsonElement ParseJson(string json)
@@ -354,7 +386,7 @@ public sealed class PostmanSandbox : IDisposable
             {
                 cancellationToken.ThrowIfCancellationRequested();
 
-                if (_engine.Evaluate($"sandboxHost.hasEvent('{name}')").AsBoolean())
+                if (EvaluateWithTimeout($"sandboxHost.hasEvent('{name}')").AsBoolean())
                 {
                     return;
                 }
@@ -363,11 +395,11 @@ public sealed class PostmanSandbox : IDisposable
                 {
                     throw new WaitForEventTimeoutException(
                         $"Waiting for {name}: " +
-                        _engine.Evaluate("sandboxHost.getEventNames()").AsString());
+                        EvaluateWithTimeout("sandboxHost.getEventNames()").AsString());
                 }
 
                 var madeProgress = false;
-                var json = _engine.Evaluate($"sandboxHost.getPendingRequest('{executionId}')").AsString();
+                var json = EvaluateWithTimeout($"sandboxHost.getPendingRequest('{executionId}')").AsString();
                 if (json != "null")
                 {
                     pendingRequests.Add(SendSandboxRequestAsync(json, requestCancellation.Token));
@@ -381,7 +413,7 @@ public sealed class PostmanSandbox : IDisposable
                     pendingRequests.RemoveAt(completed);
                     var response = await task.ConfigureAwait(false);
                     cancellationToken.ThrowIfCancellationRequested();
-                    _engine.Execute($$"""
+                    ExecuteWithTimeout($$"""
                         sandboxHost.receive(
                             "execution.response.{{executionId}}",
                             {{response.RequestId}},
@@ -392,7 +424,7 @@ public sealed class PostmanSandbox : IDisposable
                     madeProgress = true;
                 }
 
-                if (_engine.Evaluate("sandboxHost.pump()").AsBoolean())
+                if (EvaluateWithTimeout("sandboxHost.pump()").AsBoolean())
                 {
                     madeProgress = true;
                 }
@@ -544,6 +576,7 @@ public sealed class PostmanSandbox : IDisposable
                 dispatch(name, ...args) {
                     if (name.startsWith('execution.request.')) {
                         const scopes = serialize(args.pop());
+                        args = JSON.parse(serialize(args));
                         events.push({ name, args, scopes });
                     }
                     else {
@@ -663,6 +696,10 @@ public sealed class PostmanSandbox : IDisposable
                     }
 
                     return false;
+                },
+
+                clearTimers() {
+                    timers.clear();
                 },
 
                 hasEvent(name) {
