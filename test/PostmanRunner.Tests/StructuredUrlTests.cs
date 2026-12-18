@@ -8,13 +8,13 @@ public class StructuredUrlTests
     [Theory]
     [InlineData("https://example.com/api", "https://example.com/api")]
     [InlineData("{{scheme}}://example.com/api", "https://example.com/api")]
-    [InlineData("{{baseUrl}}/api", "https://example.com/api")]
+    [InlineData("{{googleBaseUrl}}/api", "https://example.com/api")]
     public void CreateHttpRequest_RecoversMissingProtocolFromRaw(string raw, string expected)
     {
         // Arrange
         var context = CreateContext(raw, null, ["example", "com"], ["api"]);
         context.Variables.Add(new PostmanVariable { Key = "scheme", Value = "https" });
-        context.Variables.Add(new PostmanVariable { Key = "baseUrl", Value = "https://old.example" });
+        context.Variables.Add(new PostmanVariable { Key = "googleBaseUrl", Value = "https://old.example" });
 
         // Act
         using var request = context.CreateHttpRequest();
@@ -42,8 +42,8 @@ public class StructuredUrlTests
     public void CreateHttpRequest_AbsoluteHostIgnoresStaleRawProtocol()
     {
         // Arrange
-        var context = CreateContext("{{missing}}://old.example/api", null, ["{{baseUrl}}"], ["changed"]);
-        context.Variables.Add(new PostmanVariable { Key = "baseUrl", Value = "https://new.example" });
+        var context = CreateContext("{{missing}}://old.example/api", null, ["{{googleBaseUrl}}"], ["changed"]);
+        context.Variables.Add(new PostmanVariable { Key = "googleBaseUrl", Value = "https://new.example" });
 
         // Act
         using var request = context.CreateHttpRequest();

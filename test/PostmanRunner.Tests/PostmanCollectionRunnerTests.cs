@@ -17,11 +17,11 @@ public class PostmanCollectionRunnerTests
         server.Given(Request.Create().WithPath("/").UsingGet())
             .RespondWith(Response.Create().WithStatusCode(200).WithBody("Local response"));
 
-        var collectionJson = await File.ReadAllTextAsync(Path.Combine(AppContext.BaseDirectory, "GoogleTest.postman_collection.json"));
-        var environmentJson = await File.ReadAllTextAsync(Path.Combine(AppContext.BaseDirectory, "GOOGLE.postman_environment.json"));
+        var collectionJson = await File.ReadAllTextAsync(Path.Combine(AppContext.BaseDirectory, "Stef-Test.postman_collection.json"));
+        var environmentJson = await File.ReadAllTextAsync(Path.Combine(AppContext.BaseDirectory, "ENV.postman_environment.json"));
         var collection = Assert.IsType<PostmanCollection>(PostmanCollection.FromJson(collectionJson));
         var environment = Assert.IsType<PostmanEnvironment>(PostmanCollection.EnvironmentFromJson(environmentJson));
-        environment.SetVariable("baseUrl", Assert.IsType<string>(server.Url));
+        environment.SetVariable("googleBaseUrl", Assert.IsType<string>(server.Url));
 
         using var httpClientFactory = new TestHttpClientFactory();
         var runner = new PostmanCollectionRunner(httpClientFactory, NullLogger<PostmanCollectionRunner>.Instance);

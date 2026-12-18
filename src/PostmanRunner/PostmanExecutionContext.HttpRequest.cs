@@ -12,13 +12,6 @@ public sealed partial class PostmanExecutionContext
     public HttpRequestMessage CreateHttpRequest()
     {
         var request = Request;
-
-        if (request.Auth is not null && request.Auth.Type != PostmanAuthType.Noauth)
-        {
-            throw new NotSupportedException(
-                $"Authentication type '{request.Auth.Type}' is not supported.");
-        }
-
         var method = request.Method ?? "GET";
 
         if (request.Url is not { } postmanUrl)
@@ -90,6 +83,8 @@ public sealed partial class PostmanExecutionContext
                 }
             }
 
+            ApplyAuthentication(httpRequest, request.Auth);
+
             return httpRequest;
         }
         catch
@@ -97,6 +92,92 @@ public sealed partial class PostmanExecutionContext
             httpRequest.Dispose();
             throw;
         }
+    }
+
+    private void ApplyAuthentication(HttpRequestMessage httpRequest, PostmanAuth? auth)
+    {
+        if (auth is null)
+        {
+            return;
+        }
+
+        switch (auth.Type)
+        {
+            case PostmanAuthType.Noauth:
+                break;
+
+            case PostmanAuthType.Apikey:
+                ApplyApiKeyAuthentication(httpRequest, auth);
+                break;
+
+            default:
+                throw new NotSupportedException($"Authentication type '{auth.Type}' is not supported.");
+        }
+    }
+
+    private void ApplyApiKeyAuthentication(HttpRequestMessage httpRequest, PostmanAuth auth)
+    {
+        var parameters = (auth.Apikey ?? [])
+            .GroupBy(x => x.Key, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(x => x.Key, x => GetStringValue(x.Last().Value), StringComparer.OrdinalIgnoreCase);
+
+        var key = ResolveVariables(parameters.GetValueOrDefault("key") ?? string.Empty);
+        var value = ResolveVariables(parameters.GetValueOrDefault("value") ?? string.Empty);
+        var location = ResolveVariables(parameters.GetValueOrDefault("in") ?? "header");
+
+        if (string.IsNullOrWhiteSpace(key))
+        {
+            throw new InvalidOperationException("The API key authentication name is missing.");
+        }
+
+        if (!parameters.ContainsKey("value"))
+        {
+            throw new InvalidOperationException("The API key authentication value is missing.");
+        }
+
+        switch (location.ToLowerInvariant())
+        {
+            case "header":
+                httpRequest.Headers.Remove(key);
+
+                if (!httpRequest.Headers.TryAddWithoutValidation(key, value))
+                {
+                    throw new InvalidOperationException($"Cannot apply API key authentication header '{key}'.");
+                }
+
+                break;
+
+            case "query":
+                AddApiKeyQueryParameter(httpRequest, key, value);
+                break;
+
+            default:
+                throw new NotSupportedException($"API key authentication location '{location}' is not supported.");
+        }
+    }
+
+    private static void AddApiKeyQueryParameter(HttpRequestMessage httpRequest, string key, string value)
+    {
+        var uri = httpRequest.RequestUri ?? throw new InvalidOperationException("The HTTP request does not contain a URI.");
+
+        var builder = new UriBuilder(uri);
+
+        var parameters = builder.Query.TrimStart('?')
+            .Split('&', StringSplitOptions.RemoveEmptyEntries)
+            .Where(parameter =>
+            {
+                var separator = parameter.IndexOf('=');
+                var parameterKey = separator >= 0 ? parameter[..separator] : parameter;
+
+                return !string.Equals(Uri.UnescapeDataString(parameterKey), key, StringComparison.Ordinal);
+            })
+            .ToList();
+
+        parameters.Add($"{Uri.EscapeDataString(key)}={Uri.EscapeDataString(value)}");
+
+        builder.Query = string.Join("&", parameters);
+
+        httpRequest.RequestUri = builder.Uri;
     }
 
     private static IEnumerable<PostmanHeader> GetHeaders(PostmanHeaderUnion? headers)
