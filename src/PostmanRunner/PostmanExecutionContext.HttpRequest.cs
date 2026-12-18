@@ -110,6 +110,14 @@ public sealed partial class PostmanExecutionContext
                 ApplyApiKeyAuthentication(httpRequest, auth);
                 break;
 
+            case PostmanAuthType.Basic:
+                ApplyBasicAuthentication(httpRequest, auth);
+                break;
+
+            case PostmanAuthType.Bearer:
+                ApplyBearerAuthentication(httpRequest, auth);
+                break;
+
             default:
                 throw new NotSupportedException($"Authentication type '{auth.Type}' is not supported.");
         }
@@ -178,6 +186,51 @@ public sealed partial class PostmanExecutionContext
         builder.Query = string.Join("&", parameters);
 
         httpRequest.RequestUri = builder.Uri;
+    }
+
+    private void ApplyBasicAuthentication(HttpRequestMessage httpRequest, PostmanAuth auth)
+    {
+        var parameters = (auth.Basic ?? [])
+            .GroupBy(x => x.Key, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(x => x.Key, x => GetStringValue(x.Last().Value), StringComparer.OrdinalIgnoreCase);
+
+        if (!parameters.TryGetValue("username", out var username) || username is null)
+        {
+            throw new InvalidOperationException("The Basic authentication username is missing.");
+        }
+
+        if (!parameters.TryGetValue("password", out var password) || password is null)
+        {
+            throw new InvalidOperationException("The Basic authentication password is missing.");
+        }
+
+        username = ResolveVariables(username);
+        password = ResolveVariables(password);
+
+        if (username.Contains(':'))
+        {
+            throw new InvalidOperationException("The Basic authentication username cannot contain a colon.");
+        }
+
+        var credentials = Convert.ToBase64String(Encoding.UTF8.GetBytes($"{username}:{password}"));
+
+        httpRequest.Headers.Authorization = new AuthenticationHeaderValue("Basic", credentials);
+    }
+
+    private void ApplyBearerAuthentication(HttpRequestMessage httpRequest, PostmanAuth auth)
+    {
+        var parameters = (auth.Bearer ?? [])
+            .GroupBy(x => x.Key, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(x => x.Key, x => GetStringValue(x.Last().Value), StringComparer.OrdinalIgnoreCase);
+
+        var token = ResolveVariables(parameters.GetValueOrDefault("token") ?? string.Empty);
+
+        if (string.IsNullOrWhiteSpace(token))
+        {
+            throw new InvalidOperationException("The Bearer authentication token is missing.");
+        }
+
+        httpRequest.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
     }
 
     private static IEnumerable<PostmanHeader> GetHeaders(PostmanHeaderUnion? headers)

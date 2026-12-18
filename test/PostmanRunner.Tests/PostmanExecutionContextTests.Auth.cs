@@ -437,12 +437,221 @@ public partial class PostmanExecutionContextTests
     }
 
     [Theory]
-    [InlineData("basic")]
-    [InlineData("bearer")]
-    [InlineData("digest")]
-    [InlineData("oauth1")]
-    [InlineData("oauth2")]
-    public void CreateHttpRequest_Auth_RejectsUnsupportedAuthenticationTypes(string authType)
+    [InlineData("aa", "bb", "YWE6YmI=")]
+    [InlineData("user", "password", "dXNlcjpwYXNzd29yZA==")]
+    [InlineData("user", "", "dXNlcjo=")]
+    [InlineData("", "password", "OnBhc3N3b3Jk")]
+    [InlineData("", "", "Og==")]
+    [InlineData("user", "a:b", "dXNlcjphOmI=")]
+    public void CreateHttpRequest_Auth_AppliesBasicAuthentication(string username, string password, string expectedParameter)
+    {
+        // Arrange
+        var context = new PostmanExecutionContext
+        {
+            Request = JsonSerializer.Deserialize<PostmanRequestClass>("""
+            {
+              "method": "POST",
+              "url": "https://example.com/api",
+              "auth": {
+                "type": "basic",
+                "basic": [
+                  { "key": "username", "value": "{{username}}", "type": "string" },
+                  { "key": "password", "value": "{{password}}", "type": "string" }
+                ]
+              }
+            }
+            """, PostmanConverter.Settings)!
+        };
+
+        context.Variables.Add(new PostmanVariable { Key = "username", Value = username });
+        context.Variables.Add(new PostmanVariable { Key = "password", Value = password });
+
+        // Act
+        using var request = context.CreateHttpRequest();
+
+        // Assert
+        Assert.NotNull(request.Headers.Authorization);
+        Assert.Equal("Basic", request.Headers.Authorization.Scheme);
+        Assert.Equal(expectedParameter, request.Headers.Authorization.Parameter);
+        Assert.Equal($"Basic {expectedParameter}", Assert.Single(request.Headers.GetValues("Authorization")));
+        Assert.Empty(request.RequestUri!.Query);
+    }
+
+    [Fact]
+    public void CreateHttpRequest_Auth_AppliesBasicAuthenticationWithLiteralValues()
+    {
+        // Arrange
+        var context = new PostmanExecutionContext
+        {
+            Request = JsonSerializer.Deserialize<PostmanRequestClass>("""
+            {
+              "method": "POST",
+              "url": "https://example.com/api",
+              "auth": {
+                "type": "basic",
+                "basic": [
+                  { "key": "password", "value": "bb", "type": "string" },
+                  { "key": "username", "value": "aa", "type": "string" }
+                ]
+              }
+            }
+            """, PostmanConverter.Settings)!
+        };
+
+        // Act
+        using var request = context.CreateHttpRequest();
+
+        // Assert
+        Assert.Equal("Basic", request.Headers.Authorization!.Scheme);
+        Assert.Equal("YWE6YmI=", request.Headers.Authorization.Parameter);
+    }
+
+    [Fact]
+    public void CreateHttpRequest_Auth_BasicAuthenticationSupportsUnicodeCredentials()
+    {
+        // Arrange
+        var context = new PostmanExecutionContext
+        {
+            Request = JsonSerializer.Deserialize<PostmanRequestClass>("""
+            {
+              "method": "GET",
+              "url": "https://example.com/",
+              "auth": {
+                "type": "basic",
+                "basic": [
+                  { "key": "username", "value": "gebruikér" },
+                  { "key": "password", "value": "wachtwörd€" }
+                ]
+              }
+            }
+            """, PostmanConverter.Settings)!
+        };
+
+        var expected = Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes("gebruikér:wachtwörd€"));
+
+        // Act
+        using var request = context.CreateHttpRequest();
+
+        // Assert
+        Assert.Equal("Basic", request.Headers.Authorization!.Scheme);
+        Assert.Equal(expected, request.Headers.Authorization.Parameter);
+    }
+
+    [Fact]
+    public void CreateHttpRequest_Auth_BasicAuthenticationReplacesExistingAuthorizationHeader()
+    {
+        // Arrange
+        var context = new PostmanExecutionContext
+        {
+            Request = JsonSerializer.Deserialize<PostmanRequestClass>("""
+            {
+              "method": "GET",
+              "url": "https://example.com/",
+              "header": [
+                { "key": "authorization", "value": "Bearer old-token" },
+                { "key": "X-Custom", "value": "preserved" }
+              ],
+              "auth": {
+                "type": "basic",
+                "basic": [
+                  { "key": "username", "value": "aa" },
+                  { "key": "password", "value": "bb" }
+                ]
+              }
+            }
+            """, PostmanConverter.Settings)!
+        };
+
+        // Act
+        using var request = context.CreateHttpRequest();
+
+        // Assert
+        Assert.Equal("Basic YWE6YmI=", Assert.Single(request.Headers.GetValues("Authorization")));
+        Assert.Equal("preserved", Assert.Single(request.Headers.GetValues("X-Custom")));
+    }
+
+    [Fact]
+    public void CreateHttpRequest_Auth_BasicAuthenticationUsesCurrentVariableValues()
+    {
+        // Arrange
+        var context = new PostmanExecutionContext
+        {
+            Request = JsonSerializer.Deserialize<PostmanRequestClass>("""
+            {
+              "method": "GET",
+              "url": "https://example.com/",
+              "auth": {
+                "type": "basic",
+                "basic": [
+                  { "key": "username", "value": "{{username}}" },
+                  { "key": "password", "value": "{{password}}" }
+                ]
+              }
+            }
+            """, PostmanConverter.Settings)!
+        };
+
+        var username = new PostmanVariable { Key = "username", Value = "aa" };
+        var password = new PostmanVariable { Key = "password", Value = "bb" };
+
+        context.Variables.Add(username);
+        context.Variables.Add(password);
+
+        // Act
+        using var first = context.CreateHttpRequest();
+
+        username.Value = "cc";
+        password.Value = "dd";
+
+        using var second = context.CreateHttpRequest();
+
+        // Assert
+        Assert.Equal("Basic", first.Headers.Authorization!.Scheme);
+        Assert.Equal("YWE6YmI=", first.Headers.Authorization.Parameter);
+        Assert.Equal("Basic", second.Headers.Authorization!.Scheme);
+        Assert.Equal("Y2M6ZGQ=", second.Headers.Authorization.Parameter);
+    }
+
+    [Fact]
+    public void CreateHttpRequest_Auth_BasicAuthenticationResolvesNestedVariables()
+    {
+        // Arrange
+        var environment = new PostmanEnvironment();
+        environment.SetVariable("username", "{{actualUsername}}");
+        environment.SetVariable("password", "{{actualPassword}}");
+
+        var context = new PostmanExecutionContext(environment)
+        {
+            Request = JsonSerializer.Deserialize<PostmanRequestClass>("""
+            {
+              "method": "GET",
+              "url": "https://example.com/",
+              "auth": {
+                "type": "basic",
+                "basic": [
+                  { "key": "username", "value": "{{username}}" },
+                  { "key": "password", "value": "{{password}}" }
+                ]
+              }
+            }
+            """, PostmanConverter.Settings)!
+        };
+
+        context.Variables.Add(new PostmanVariable { Key = "actualUsername", Value = "aa" });
+        context.Variables.Add(new PostmanVariable { Key = "actualPassword", Value = "bb" });
+
+        // Act
+        using var request = context.CreateHttpRequest();
+
+        // Assert
+        Assert.Equal("Basic YWE6YmI=", Assert.Single(request.Headers.GetValues("Authorization")));
+    }
+
+    [Theory]
+    [InlineData("[]")]
+    [InlineData("[{\"key\":\"username\",\"value\":\"aa\"}]")]
+    [InlineData("[{\"key\":\"password\",\"value\":\"bb\"}]")]
+    public void CreateHttpRequest_Auth_RejectsMissingBasicAuthenticationParameters(string parameters)
     {
         // Arrange
         var requestJson = $$"""
@@ -450,7 +659,8 @@ public partial class PostmanExecutionContextTests
           "method": "GET",
           "url": "https://example.com/",
           "auth": {
-            "type": "{{authType}}"
+            "type": "basic",
+            "basic": {{parameters}}
           }
         }
         """;
@@ -461,9 +671,351 @@ public partial class PostmanExecutionContextTests
         };
 
         // Act
-        var exception = Assert.Throws<NotSupportedException>(context.CreateHttpRequest);
+        var exception = Assert.Throws<InvalidOperationException>(context.CreateHttpRequest);
 
         // Assert
-        Assert.Equal($"Authentication type '{context.Request.Auth!.Type}' is not supported.", exception.Message);
+        Assert.Contains("Basic", exception.Message, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Theory]
+    [InlineData("username")]
+    [InlineData("password")]
+    public void CreateHttpRequest_Auth_RejectsUndefinedBasicAuthenticationVariables(string parameter)
+    {
+        // Arrange
+        var parameters = new[]
+        {
+        new { key = "username", value = parameter == "username" ? "{{missing}}" : "aa" },
+        new { key = "password", value = parameter == "password" ? "{{missing}}" : "bb" }
+    };
+
+        var requestJson = $$"""
+        {
+          "method": "GET",
+          "url": "https://example.com/",
+          "auth": {
+            "type": "basic",
+            "basic": {{JsonSerializer.Serialize(parameters)}}
+          }
+        }
+        """;
+
+        var context = new PostmanExecutionContext
+        {
+            Request = JsonSerializer.Deserialize<PostmanRequestClass>(requestJson, PostmanConverter.Settings)!
+        };
+
+        // Act
+        var exception = Assert.Throws<InvalidOperationException>(context.CreateHttpRequest);
+
+        // Assert
+        Assert.Equal("Postman variable 'missing' is not defined.", exception.Message);
+    }
+
+    [Theory]
+    [InlineData("abc123")]
+    [InlineData("eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NSJ9.signature")]
+    [InlineData("abc-123_def.456")]
+    [InlineData("abc+/123=")]
+    public void CreateHttpRequest_Auth_AppliesBearerAuthentication(string token)
+    {
+        // Arrange
+        var context = new PostmanExecutionContext
+        {
+            Request = JsonSerializer.Deserialize<PostmanRequestClass>("""
+            {
+              "method": "GET",
+              "url": "https://example.com/api",
+              "auth": {
+                "type": "bearer",
+                "bearer": [
+                  { "key": "token", "value": "{{accessToken}}", "type": "string" }
+                ]
+              }
+            }
+            """, PostmanConverter.Settings)!
+        };
+
+        context.Variables.Add(new PostmanVariable { Key = "accessToken", Value = token });
+
+        // Act
+        using var request = context.CreateHttpRequest();
+
+        // Assert
+        Assert.NotNull(request.Headers.Authorization);
+        Assert.Equal("Bearer", request.Headers.Authorization.Scheme);
+        Assert.Equal(token, request.Headers.Authorization.Parameter);
+        Assert.Equal($"Bearer {token}", Assert.Single(request.Headers.GetValues("Authorization")));
+        Assert.Empty(request.RequestUri!.Query);
+    }
+
+    [Fact]
+    public void CreateHttpRequest_Auth_AppliesBearerAuthenticationWithLiteralValue()
+    {
+        // Arrange
+        var context = new PostmanExecutionContext
+        {
+            Request = JsonSerializer.Deserialize<PostmanRequestClass>("""
+            {
+              "method": "GET",
+              "url": "https://example.com/",
+              "auth": {
+                "type": "bearer",
+                "bearer": [
+                  { "key": "token", "value": "literal-token", "type": "string" }
+                ]
+              }
+            }
+            """, PostmanConverter.Settings)!
+        };
+
+        // Act
+        using var request = context.CreateHttpRequest();
+
+        // Assert
+        Assert.Equal("Bearer", request.Headers.Authorization!.Scheme);
+        Assert.Equal("literal-token", request.Headers.Authorization.Parameter);
+    }
+
+    [Fact]
+    public void CreateHttpRequest_Auth_BearerAuthenticationReplacesExistingAuthorizationHeader()
+    {
+        // Arrange
+        var context = new PostmanExecutionContext
+        {
+            Request = JsonSerializer.Deserialize<PostmanRequestClass>("""
+            {
+              "method": "GET",
+              "url": "https://example.com/",
+              "header": [
+                { "key": "authorization", "value": "Basic YWE6YmI=" },
+                { "key": "X-Custom", "value": "preserved" }
+              ],
+              "auth": {
+                "type": "bearer",
+                "bearer": [
+                  { "key": "token", "value": "new-token" }
+                ]
+              }
+            }
+            """, PostmanConverter.Settings)!
+        };
+
+        // Act
+        using var request = context.CreateHttpRequest();
+
+        // Assert
+        Assert.Equal("Bearer new-token", Assert.Single(request.Headers.GetValues("Authorization")));
+        Assert.Equal("preserved", Assert.Single(request.Headers.GetValues("X-Custom")));
+    }
+
+    [Fact]
+    public void CreateHttpRequest_Auth_BearerAuthenticationUsesCurrentVariableValues()
+    {
+        // Arrange
+        var context = new PostmanExecutionContext
+        {
+            Request = JsonSerializer.Deserialize<PostmanRequestClass>("""
+            {
+              "method": "GET",
+              "url": "https://example.com/",
+              "auth": {
+                "type": "bearer",
+                "bearer": [
+                  { "key": "token", "value": "{{accessToken}}" }
+                ]
+              }
+            }
+            """, PostmanConverter.Settings)!
+        };
+
+        var accessToken = new PostmanVariable { Key = "accessToken", Value = "original-token" };
+        context.Variables.Add(accessToken);
+
+        // Act
+        using var first = context.CreateHttpRequest();
+
+        accessToken.Value = "updated-token";
+
+        using var second = context.CreateHttpRequest();
+
+        // Assert
+        Assert.Equal("Bearer original-token", Assert.Single(first.Headers.GetValues("Authorization")));
+        Assert.Equal("Bearer updated-token", Assert.Single(second.Headers.GetValues("Authorization")));
+    }
+
+    [Fact]
+    public void CreateHttpRequest_Auth_BearerAuthenticationResolvesNestedVariables()
+    {
+        // Arrange
+        var environment = new PostmanEnvironment();
+        environment.SetVariable("accessToken", "{{actualToken}}");
+
+        var context = new PostmanExecutionContext(environment)
+        {
+            Request = JsonSerializer.Deserialize<PostmanRequestClass>("""
+            {
+              "method": "GET",
+              "url": "https://example.com/",
+              "auth": {
+                "type": "bearer",
+                "bearer": [
+                  { "key": "token", "value": "{{accessToken}}" }
+                ]
+              }
+            }
+            """, PostmanConverter.Settings)!
+        };
+
+        context.Variables.Add(new PostmanVariable { Key = "actualToken", Value = "resolved-token" });
+
+        // Act
+        using var request = context.CreateHttpRequest();
+
+        // Assert
+        Assert.Equal("Bearer resolved-token", Assert.Single(request.Headers.GetValues("Authorization")));
+    }
+
+    [Fact]
+    public void CreateHttpRequest_Auth_BearerAuthenticationUsesVariableScopePrecedence()
+    {
+        // Arrange
+        var environment = new PostmanEnvironment();
+        environment.SetVariable("accessToken", "environment-token");
+
+        var context = new PostmanExecutionContext(environment,
+            [new PostmanVariable { Key = "accessToken", Value = "collection-token" }],
+            [new PostmanVariable { Key = "accessToken", Value = "global-token" }])
+        {
+            Request = JsonSerializer.Deserialize<PostmanRequestClass>("""
+            {
+              "method": "GET",
+              "url": "https://example.com/",
+              "auth": {
+                "type": "bearer",
+                "bearer": [
+                  { "key": "token", "value": "{{accessToken}}" }
+                ]
+              }
+            }
+            """, PostmanConverter.Settings)!
+        };
+
+        context.IterationData["accessToken"] = "iteration-token";
+        context.Variables.Add(new PostmanVariable { Key = "accessToken", Value = "local-token" });
+
+        // Act
+        using var request = context.CreateHttpRequest();
+
+        // Assert
+        Assert.Equal("Bearer local-token", Assert.Single(request.Headers.GetValues("Authorization")));
+    }
+
+    [Theory]
+    [InlineData("[]")]
+    [InlineData("[{\"key\":\"token\",\"value\":\"\"}]")]
+    [InlineData("[{\"key\":\"token\",\"value\":\" \"}]")]
+    [InlineData("[{\"key\":\"token\",\"value\":null}]")]
+    [InlineData("[{\"key\":\"other\",\"value\":\"abc123\"}]")]
+    public void CreateHttpRequest_Auth_RejectsMissingBearerAuthenticationToken(string parameters)
+    {
+        // Arrange
+        var requestJson = $$"""
+        {
+          "method": "GET",
+          "url": "https://example.com/",
+          "auth": {
+            "type": "bearer",
+            "bearer": {{parameters}}
+          }
+        }
+        """;
+
+        var context = new PostmanExecutionContext
+        {
+            Request = JsonSerializer.Deserialize<PostmanRequestClass>(requestJson, PostmanConverter.Settings)!
+        };
+
+        // Act
+        var exception = Assert.Throws<InvalidOperationException>(context.CreateHttpRequest);
+
+        // Assert
+        Assert.Contains("Bearer", exception.Message, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void CreateHttpRequest_Auth_RejectsUndefinedBearerAuthenticationVariable()
+    {
+        // Arrange
+        var context = new PostmanExecutionContext
+        {
+            Request = JsonSerializer.Deserialize<PostmanRequestClass>("""
+            {
+              "method": "GET",
+              "url": "https://example.com/",
+              "auth": {
+                "type": "bearer",
+                "bearer": [
+                  { "key": "token", "value": "{{missing}}" }
+                ]
+              }
+            }
+            """, PostmanConverter.Settings)!
+        };
+
+        // Act
+        var exception = Assert.Throws<InvalidOperationException>(context.CreateHttpRequest);
+
+        // Assert
+        Assert.Equal("Postman variable 'missing' is not defined.", exception.Message);
+    }
+
+    [Theory]
+    [InlineData("basic", "{\"basic\":[{\"key\":\"username\",\"value\":\"aa\"},{\"key\":\"password\",\"value\":\"bb\"}]}")]
+    [InlineData("bearer", "{\"bearer\":[{\"key\":\"token\",\"value\":\"abc123\"}]}")]
+    public async Task CreateHttpRequest_Auth_AuthenticationPreservesRequestBodyAndHeaders(string authType, string authParameters)
+    {
+        // Arrange
+        using var authDocument = JsonDocument.Parse(authParameters);
+
+        var auth = new Dictionary<string, object?>
+        {
+            ["type"] = authType
+        };
+
+        foreach (var property in authDocument.RootElement.EnumerateObject())
+        {
+            auth[property.Name] = property.Value.Clone();
+        }
+
+        var requestJson = $$"""
+        {
+          "method": "POST",
+          "url": "https://example.com/api?page=2",
+          "header": [
+            { "key": "X-Custom", "value": "preserved" }
+          ],
+          "body": {
+            "mode": "raw",
+            "raw": "request body"
+          },
+          "auth": {{JsonSerializer.Serialize(auth)}}
+        }
+        """;
+
+        var context = new PostmanExecutionContext
+        {
+            Request = JsonSerializer.Deserialize<PostmanRequestClass>(requestJson, PostmanConverter.Settings)!
+        };
+
+        // Act
+        using var request = context.CreateHttpRequest();
+
+        // Assert
+        Assert.Equal(HttpMethod.Post, request.Method);
+        Assert.Equal("https://example.com/api?page=2", request.RequestUri!.AbsoluteUri);
+        Assert.Equal("preserved", Assert.Single(request.Headers.GetValues("X-Custom")));
+        Assert.Equal("request body", await request.Content!.ReadAsStringAsync());
+        Assert.Equal(authType == "basic" ? "Basic" : "Bearer", request.Headers.Authorization!.Scheme);
     }
 }
