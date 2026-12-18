@@ -4,7 +4,7 @@ using PostmanRunner.Schema;
 
 namespace PostmanRunner.Tests;
 
-public class PostmanExecutionContextTests
+public partial class PostmanExecutionContextTests
 {
     [Fact]
     public async Task CreateHttpRequest_UsesCurrentRequestAndVariableValues()

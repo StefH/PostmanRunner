@@ -30,8 +30,8 @@
   </ItemGroup>
 
   <ItemGroup>
-    <None Include="..\..\example\PostmanRunner.ConsoleApp\GOOGLE.postman_environment.json" Link="GOOGLE.postman_environment.json" CopyToOutputDirectory="PreserveNewest" />
-    <None Include="..\..\example\PostmanRunner.ConsoleApp\GoogleTest.postman_collection.json" Link="GoogleTest.postman_collection.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\example\PostmanRunner.ConsoleApp\ENV.postman_environment.json" Link="ENV.postman_environment.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\example\PostmanRunner.ConsoleApp\Stef-Test.postman_collection.json" Link="Stef-Test.postman_collection.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

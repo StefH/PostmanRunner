@@ -6,9 +6,8 @@ using PostmanRunner;
 using PostmanRunner.Extensions;
 using PostmanRunner.Schema;
 
-var collectionPath = "GoogleTest.postman_collection.json";
-var environmentPath = "GOOGLE.postman_environment.json";
-var apiName = "Google";
+var collectionPath = "Stef-Test.postman_collection.json";
+var environmentPath = "ENV.postman_environment.json";
 
 var builder = Host.CreateApplicationBuilder(args);
 
@@ -32,32 +31,32 @@ var lifetime = host.Services.GetRequiredService<IHostApplicationLifetime>();
 
 await host.StartAsync();
 
+var collection = PostmanCollection.FromJson(await File.ReadAllTextAsync(collectionPath))!;
+var environment = PostmanCollection.EnvironmentFromJson(await File.ReadAllTextAsync(environmentPath))!;
+
 try
 {
-    var collection = PostmanCollection.FromJson(await File.ReadAllTextAsync(collectionPath))!;
+    foreach (var apiName in new[] { "PostmanEcho", "Google" })
+    {
+        try
+        {
+            var result = await runner.RunAsync(collection, environment, apiName, null, lifetime.ApplicationStopping);
+            if (!@result.Success)
+            {
+                logger.LogError("Api {Name} failed", apiName);
+            }
+        }
+        catch (OperationCanceledException) when (lifetime.ApplicationStopping.IsCancellationRequested)
+        {
+            logger.LogWarning("Postman execution cancelled.");
+        }
+        catch (Exception ex)
+        {
+            logger.LogError(ex, "Postman execution failed.");
+        }
+    }
 
-    var environment = PostmanCollection.EnvironmentFromJson(await File.ReadAllTextAsync(environmentPath))!;
-
-    var result = await runner.RunAsync(collection, environment, apiName, null, lifetime.ApplicationStopping);
-
-    logger.LogInformation("Success: {Success}", result.Success);
-    logger.LogInformation("Requests: {Requests}", result.TotalRequests);
-    logger.LogInformation("Passed assertions: {SuccessfulAssertions}", result.SuccessfulAssertions);
-    logger.LogInformation("Failed assertions: {result.Success}", result.FailedAssertions);
-
-    return result.Success ? 0 : 1;
-}
-catch (OperationCanceledException) when (lifetime.ApplicationStopping.IsCancellationRequested)
-{
-    logger.LogWarning("Postman execution cancelled.");
-
-    return 130;
-}
-catch (Exception ex)
-{
-    logger.LogError(ex, "Postman execution failed.");
-
-    return 1;
+    return 0;
 }
 finally
 {

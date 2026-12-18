@@ -19,7 +19,7 @@ public partial class SandboxTests
         using var client = new HttpClient();
         using var sandbox = new PostmanSandbox(client, TimeSpan.FromSeconds(15));
         var environment = new PostmanEnvironment();
-        environment.SetVariable("baseUrl", server.Url!);
+        environment.SetVariable("googleBaseUrl", server.Url!);
         environment.SetVariable("value", "environment-old");
         var context = new PostmanExecutionContext(environment,
             [new PostmanVariable { Key = "collection", Value = "collection-value" }],
@@ -30,14 +30,14 @@ public partial class SandboxTests
         var result = await sandbox.ExecuteScriptAsync("""
             pm.environment.set('value', 'environment-first');
             pm.variables.set('local', 'local-first');
-            pm.sendRequest({ url: '{{baseUrl}}/{{value}}', method: 'POST',
+            pm.sendRequest({ url: '{{googleBaseUrl}}/{{value}}', method: 'POST',
                 header: [{key: 'X-Values', value: '{{local}}/{{collection}}/{{global}}/{{iteration}}'}],
                 body: {mode: 'raw', raw: '{{value}}'} }, (err, res) => {
                     pm.test('first request', () => pm.expect(err).to.equal(null));
                 });
             pm.environment.set('value', 'environment-second');
             pm.variables.set('local', 'local-second');
-            pm.sendRequest({ url: '{{baseUrl}}/{{value}}', method: 'POST',
+            pm.sendRequest({ url: '{{googleBaseUrl}}/{{value}}', method: 'POST',
                 header: [{key: 'X-Values', value: '{{local}}/{{collection}}/{{global}}/{{iteration}}'}],
                 body: {mode: 'raw', raw: '{{value}}'} }, (err, res) => {
                     pm.test('second request', () => pm.expect(err).to.equal(null));
@@ -75,7 +75,7 @@ public partial class SandboxTests
         using var client = new HttpClient();
         using var sandbox = new PostmanSandbox(client, TimeSpan.FromSeconds(15));
         var environment = new PostmanEnvironment();
-        environment.SetVariable("baseUrl", server.Url!);
+        environment.SetVariable("googleBaseUrl", server.Url!);
         environment.SetVariable("value", "environment");
         environment.SetVariable("nested", "{{value}}");
         var context = new PostmanExecutionContext(environment);
@@ -84,10 +84,10 @@ public partial class SandboxTests
         // Act
         var result = await sandbox.ExecuteScriptAsync("""
             pm.variables.set('value', 'local');
-            pm.sendRequest('{{baseUrl}}/{{nested}}', (err, res) => {
+            pm.sendRequest('{{googleBaseUrl}}/{{nested}}', (err, res) => {
                 pm.test('first', () => pm.expect(err).to.equal(null));
                 pm.variables.unset('value');
-                pm.sendRequest('{{baseUrl}}/{{nested}}', (err, res) => {
+                pm.sendRequest('{{googleBaseUrl}}/{{nested}}', (err, res) => {
                     pm.test('second', () => pm.expect(err).to.equal(null));
                 });
             });
