@@ -1,0 +1,46 @@
+<Project Sdk="Microsoft.NET.Sdk">
+	<PropertyGroup>
+		<PackageId>PostmanRunner</PackageId>
+		<VersionPrefix>0.0.1-preview-03</VersionPrefix>
+		<RootNamespace>PostmanRunner</RootNamespace>
+		<Authors>Stef Heyenrath</Authors>
+		<Company>Stef Heyenrath</Company>
+		<Product>PostmanRunner</Product>
+		<Copyright>Copyright (c) 2026 Stef Heyenrath</Copyright>
+		<PackageLicenseExpression>MIT</PackageLicenseExpression>
+		<PackageProjectUrl>https://github.com/StefH/PostmanRunner</PackageProjectUrl>
+		<RepositoryUrl>https://github.com/StefH/PostmanRunner</RepositoryUrl>
+		<RepositoryType>git</RepositoryType>
+		<PackageTags>postman;collection;runner;api;testing</PackageTags>
+		<Description>A .NET library for running Postman collections.</Description>
+		<PackageReadmeFile>PackageReadme.md</PackageReadmeFile>
+		<PackageIcon>postman.png</PackageIcon>
+		<PackageReleaseNotes>$([System.IO.File]::ReadAllText("$(MSBuildProjectDirectory)/../../PackageReleaseNotes.txt"))</PackageReleaseNotes>
+		<PublishRepositoryUrl>true</PublishRepositoryUrl>
+		<EmbedUntrackedSources>true</EmbedUntrackedSources>
+	</PropertyGroup>
+
+	<ItemGroup>
+		<PackageReference Include="Jint" />
+		<PackageReference Include="Microsoft.Extensions.Http" />
+		<PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<EmbeddedResource Include="Resources/postman-bootcode.js" LogicalName="PostmanRunner.Resources.postman-bootcode.js" />
+		<InternalsVisibleTo Include="PostmanRunner.Tests" />
+	</ItemGroup>
+
+	<ItemGroup Condition="'$(IsPackable)' != 'false'">
+		<None Include="../../PackageReadme.md" Pack="true" PackagePath="/" Link="PackageReadme.md" />
+		<None Include="../../LICENSE" Pack="true" PackagePath="/" Link="LICENSE" />
+		<None Include="../../resources/postman.png" Pack="true" PackagePath="/" Link="postman.png" />
+		<None Include="../../resources/postman.png" Pack="true" PackagePath="resources/" Link="resources/postman.png" />
+		<None Include="../../resources/NOTICE.txt" Pack="true" PackagePath="resources/" Link="resources/NOTICE.txt" />
+		<None Include="../../resources/LICENSE-Dashboard-Icons.txt" Pack="true" PackagePath="resources/" Link="resources/LICENSE-Dashboard-Icons.txt" />
+	</ItemGroup>
+
+	<PropertyGroup Condition="'$(Configuration)' == 'Release'">
+		<GeneratePackageOnBuild>true</GeneratePackageOnBuild>
+	</PropertyGroup>
+</Project>

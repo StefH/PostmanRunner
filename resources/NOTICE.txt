@@ -1,0 +1,9 @@
+Postman icon
+
+The Postman icon in postman.png is from Dashboard Icons:
+https://dashboardicons.com/icons/postman
+Source: https://github.com/homarr-labs/dashboard-icons/blob/main/png/postman.png
+
+Copyright (c) 2024 Bjorn Lammers, Meier Lukas, Thomas Camlong and Homarr Labs.
+Licensed under the Apache License, Version 2.0. The icon was resized to 100 x 100 pixels for this project.
+See LICENSE-Dashboard-Icons.txt for the license text.

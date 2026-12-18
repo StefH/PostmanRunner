@@ -1,0 +1,44 @@
+﻿## Usage
+
+The example follows the setup and execution flow in [`Program.cs`](https://github.com/StefH/PostmanRunner/blob/main/example/PostmanRunner.ConsoleApp/Program.cs): register the runner, load a collection and environment, then name the API (top-level collection folder) to run.
+
+``` csharp
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using PostmanRunner;
+using PostmanRunner.Extensions;
+using PostmanRunner.Schema;
+
+var builder = Host.CreateApplicationBuilder(args);
+builder.Services.AddPostmanRunner();
+using var host = builder.Build();
+
+var runner = host.Services.GetRequiredService<IPostmanCollectionRunner>();
+var collection = PostmanCollection.FromJson(
+    await File.ReadAllTextAsync("collection.json"))!;
+var environment = PostmanCollection.EnvironmentFromJson(
+    await File.ReadAllTextAsync("environment.json"))!;
+
+var result = await runner.RunAsync(collection, environment, "My API");
+Console.WriteLine($"Success: {result.Success}");
+Console.WriteLine($"Requests: {result.TotalRequests}");
+Console.WriteLine($"Passed assertions: {result.SuccessfulAssertions}");
+Console.WriteLine($"Failed assertions: {result.FailedAssertions}");
+```
+
+`AddPostmanRunner()` registers the HTTP client and `PostmanCollectionRunner` in the service collection. The `RunAsync` overload shown takes parsed collection and environment objects; overloads are also available for file paths or JSON strings. Pass `null` for the environment when the collection does not need one. An optional `PostmanRunSettings` controls execution settings, and a cancellation token can stop a run.
+
+Each invocation runs the named top-level API group from the collection. The result reports request and assertion counts, duration, and success; request-level details are available on `result.Requests`. See the [console example](https://github.com/StefH/PostmanRunner/tree/main/example/PostmanRunner.ConsoleApp) and its sample collection/environment files for a complete hosted application.
+
+## License
+
+The library is licensed under the [MIT License](LICENSE). The Postman icon is from [Dashboard Icons](https://dashboardicons.com/icons/postman) and is distributed under the Apache 2.0 license; see [the icon attribution](resources/NOTICE.txt) and [license](resources/LICENSE-Dashboard-Icons.txt).
+
+
+## Sponsors
+
+[Entity Framework Extensions](https://entityframework-extensions.net/?utm_source=StefH&utm_medium=AnyOf) and [Dapper Plus](https://dapper-plus.net/?utm_source=StefH) are major sponsors and proud to contribute to the development of **AnyOf**, **AnyOf.Newtonsoft.Json** and **AnyOf.System.Text.Json**.
+
+[![Entity Framework Extensions](https://raw.githubusercontent.com/StefH/resources/main/sponsor/entity-framework-extensions-sponsor.png)](https://entityframework-extensions.net/bulk-insert?utm_source=StefH)
+
+[![Dapper Plus](https://raw.githubusercontent.com/StefH/resources/main/sponsor/dapper-plus-sponsor.png)](https://dapper-plus.net/bulk-insert?utm_source=StefH)
