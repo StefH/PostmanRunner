@@ -6,6 +6,10 @@
 
 A .NET 10 library for running a selected API from a Postman collection, with its environment, scripts, and assertions.
 
+Supported authentication methods:
+- none
+- ApiKey
+
 ## Install
 
 ```sh
@@ -61,13 +65,10 @@ Run the sandbox and local HTTP integration tests with:
 dotnet test test/PostmanRunner.Tests/PostmanRunner.Tests.csproj
 ```
 
-## License
+## License & Credits
 
-The library is licensed under the [MIT License](LICENSE). The Postman icon is from [Dashboard Icons](https://dashboardicons.com/icons/postman) and is distributed under the Apache 2.0 license; see [the icon attribution](resources/NOTICE.txt) and [license](resources/LICENSE-Dashboard-Icons.txt).
-
-## Credits
-
-The `PostmanCollection.cs` is copied from https://github.com/HamedFathi/PostmanCollectionReader.
+- The library is licensed under the [MIT License](LICENSE). The Postman icon is from [Dashboard Icons](https://dashboardicons.com/icons/postman) and is distributed under the Apache 2.0 license; see [the icon attribution](resources/NOTICE.txt) and [license](resources/LICENSE-Dashboard-Icons.txt).
+- The `PostmanCollection.cs` is copied from https://github.com/HamedFathi/PostmanCollectionReader.
 
 
 ## Sponsors
