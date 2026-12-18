@@ -1,3 +1,6 @@
-# 0.1.0 (16 December 2026)
-- Initial release of PostmanRunner, a .NET library for executing Postman collections.
-- Includes environment and collection variables, scripts, HTTP execution, and assertion results.
+# 0.1.0 (18 December 2026)
+- [#2](https://github.com/StefH/PostmanRunner/pull/2) - Add ApiKey authentication [enhancement] contributed by [StefH](https://github.com/StefH)
+
+# 0.0.1 (18 December 2026)
+- [#1](https://github.com/StefH/PostmanRunner/pull/1) - Initial version [enhancement] contributed by [StefH](https://github.com/StefH)
+
