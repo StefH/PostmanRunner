@@ -4,14 +4,14 @@
 
 [![NuGet](https://img.shields.io/nuget/v/PostmanRunner)](https://www.nuget.org/packages/PostmanRunner)
 
-A .NET 10 library for running a selected API from a Postman collection.
+A .NET 10 library for running folders from a Postman collection.
 
 It uses a [PostmanSandbox](https://github.com/StefH/PostmanRunner/blob/main/src/PostmanRunner/PostmanSandbox.md) to load the Postman JavaScript boot code. 
 
 ## Supported Postman features
 
 ### Collection & Folders & Requests
-Allows running a single top-level API group from a Postman collection, including:
+Allows running a selected top-level folder or all top-level folders from a Postman collection, including:
 - requests with headers, query parameters, and body
 - pre-request and test scripts with assertions and access to the Postman API
 - using environment variables and globals
@@ -40,7 +40,7 @@ dotnet add package Microsoft.Extensions.Hosting
 The example follows the setup and execution flow in [`Program.cs`](https://github.com/StefH/PostmanRunner/blob/main/example/PostmanRunner.ConsoleApp/Program.cs): 
 - register the runner
 - load a collection and environment
-- then name the API (top-level collection folder) to run
+- optionally name a top-level collection folder to run; omit the name to run all top-level folders
 
 ``` csharp
 using Microsoft.Extensions.DependencyInjection;
@@ -59,7 +59,7 @@ var collection = PostmanCollection.FromJson(
 var environment = PostmanCollection.EnvironmentFromJson(
     await File.ReadAllTextAsync("environment.json"))!;
 
-var result = await runner.RunAsync(collection, environment, "My API");
+var result = await runner.RunAsync(collection, environment, folderName: "My Folder");
 Console.WriteLine($"Success: {result.Success}");
 Console.WriteLine($"Requests: {result.TotalRequests}");
 Console.WriteLine($"Passed assertions: {result.SuccessfulAssertions}");
@@ -68,9 +68,27 @@ Console.WriteLine($"Failed assertions: {result.FailedAssertions}");
 
 `AddPostmanRunner()` registers the HTTP client and `PostmanCollectionRunner` in the service collection. The `RunAsync` overload shown takes parsed collection and environment objects; overloads are also available for file paths or JSON strings. Pass `null` for the environment when the collection does not need one. An optional `PostmanRunSettings` controls execution settings, and a cancellation token can stop a run.
 
-Each invocation runs the named top-level API group from the collection.
+Pass a folder name to run only that top-level collection folder; omit it or pass `null` to run all top-level folders.
 The result reports request and assertion counts, duration, and success; request-level details are available on `result.Requests`.
 
+## Command-line tool
+
+Build and install the tool from a local package source:
+
+```sh
+dotnet pack src/PostmanRunner.Tool/PostmanRunner.Tool.csproj --configuration Release --output ./packages
+dotnet tool install --global PostmanRunner.Tool --add-source ./packages
+```
+
+Run all top-level folders, or specify one, optionally supplying an environment file:
+
+```sh
+postmanrunner collection.json --environment environment.json
+postmanrunner collection.json "My Folder" --environment environment.json
+postmanrunner --help
+```
+
+The tool returns zero for a successful run and a nonzero exit code for failed requests, assertions, or errors. Use Ctrl+C to cancel execution.
 
 ## License & Credits
 

@@ -164,7 +164,7 @@ Dispose the sandbox when finished to release its Jint engine and synchronization
 
 `PostmanExecutionContext.CreateHttpRequest()` builds an `HttpRequestMessage` from the current request and variable scopes. The caller owns and must dispose the returned message.
 
-For each request in the selected API folder, the runner:
+For each request in the selected folder or all top-level folders, the runner:
 
 1. Executes collection, folder and request pre-request scripts in that order.
 2. Applies the modified request and variable snapshots returned by the sandbox.

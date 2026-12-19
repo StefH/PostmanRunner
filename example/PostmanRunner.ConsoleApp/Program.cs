@@ -36,14 +36,14 @@ var environment = PostmanCollection.EnvironmentFromJson(await File.ReadAllTextAs
 
 try
 {
-    foreach (var apiName in new[] { "PostmanEcho", "Google" })
+    foreach (var folderName in new[] { "PostmanEcho", "Google" })
     {
         try
         {
-            var result = await runner.RunAsync(collection, environment, apiName, null, lifetime.ApplicationStopping);
+            var result = await runner.RunAsync(collection, environment, folderName, null, lifetime.ApplicationStopping);
             if (!@result.Success)
             {
-                logger.LogError("Api {Name} failed", apiName);
+                logger.LogError("Folder {Name} failed", folderName);
             }
         }
         catch (OperationCanceledException) when (lifetime.ApplicationStopping.IsCancellationRequested)

@@ -15,6 +15,7 @@
   </Folder>
   <Folder Name="/src/">
     <Project Path="src/PostmanRunner/PostmanRunner.csproj" />
+    <Project Path="src/PostmanRunner.Tool/PostmanRunner.Tool.csproj" />
   </Folder>
   <Folder Name="/test/">
     <Project Path="test/PostmanRunner.Tests/PostmanRunner.Tests.csproj" Id="70bd50fe-edc3-4151-b684-bb8f8249e3a0" />

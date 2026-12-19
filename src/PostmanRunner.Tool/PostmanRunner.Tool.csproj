@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <PackAsTool>true</PackAsTool>
+    <ToolCommandName>postmanrunner</ToolCommandName>
+    <PackageId>PostmanRunner.Tool</PackageId>
+    <Authors>Stef Heyenrath</Authors>
+    <Description>A command-line tool for running APIs from Postman collections.</Description>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <PackageProjectUrl>https://github.com/StefH/PostmanRunner</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/StefH/PostmanRunner</RepositoryUrl>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Spectre.Console.Cli" />
+    <ProjectReference Include="..\PostmanRunner\PostmanRunner.csproj" />
+  </ItemGroup>
+</Project>

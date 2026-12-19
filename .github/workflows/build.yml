@@ -35,3 +35,6 @@ jobs:
 
       - name: Test
         run: dotnet test "test/PostmanRunner.Tests/PostmanRunner.Tests.csproj" --configuration Release --no-build --no-restore
+
+      - name: Pack tool
+        run: dotnet pack "src/PostmanRunner.Tool/PostmanRunner.Tool.csproj" --configuration Release --no-build --no-restore --output artifacts/tool

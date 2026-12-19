@@ -16,20 +16,20 @@ internal sealed class PostmanCollectionRunner(
     public async Task<PostmanCollectionResult> RunAsync(
         string collectionPath,
         string environmentPath,
-        string apiName,
+        string? folderName = null,
         PostmanRunSettings? settings = null,
         CancellationToken cancellationToken = default)
     {
         var collectionJson = await File.ReadAllTextAsync(collectionPath, cancellationToken);
         var environmentJson = await File.ReadAllTextAsync(environmentPath, cancellationToken);
 
-        return await RunJsonAsync(collectionJson, environmentJson, apiName, settings, cancellationToken);
+        return await RunJsonAsync(collectionJson, environmentJson, folderName, settings, cancellationToken);
     }
 
     public Task<PostmanCollectionResult> RunJsonAsync(
         string collectionJson,
         string? environmentJson,
-        string apiName,
+        string? folderName = null,
         PostmanRunSettings? settings = null,
         CancellationToken cancellationToken = default)
     {
@@ -41,18 +41,21 @@ internal sealed class PostmanCollectionRunner(
             : PostmanCollection.EnvironmentFromJson(environmentJson)
                 ?? throw new InvalidOperationException("Invalid Postman environment.");
 
-        return RunAsync(collection, environment, apiName, settings, cancellationToken);
+        return RunAsync(collection, environment, folderName, settings, cancellationToken);
     }
 
     public async Task<PostmanCollectionResult> RunAsync(
         PostmanCollection collection,
         PostmanEnvironment? environment,
-        string apiName,
+        string? folderName = null,
         PostmanRunSettings? settings = null,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(collection);
-        ArgumentException.ThrowIfNullOrWhiteSpace(apiName);
+        if (folderName is not null)
+        {
+            ArgumentException.ThrowIfNullOrWhiteSpace(folderName);
+        }
 
         cancellationToken.ThrowIfCancellationRequested();
 
@@ -60,13 +63,14 @@ internal sealed class PostmanCollectionRunner(
 
         ArgumentOutOfRangeException.ThrowIfLessThan(settings.DelayBetweenRequests, TimeSpan.Zero);
 
-        var selectedApi = collection.Item?.SingleOrDefault(x =>
-            x.Item is not null &&
-            string.Equals(x.Name, apiName, StringComparison.OrdinalIgnoreCase));
+        var selectedFolders = collection.Item?
+            .Where(x => x.Item is not null &&
+                (folderName is null || string.Equals(x.Name, folderName, StringComparison.OrdinalIgnoreCase)))
+            .ToArray() ?? [];
 
-        if (selectedApi is null)
+        if (folderName is not null && selectedFolders.Length == 0)
         {
-            throw new InvalidOperationException($"API '{apiName}' was not found in the Postman collection.");
+            throw new InvalidOperationException($"Folder '{folderName}' was not found in the Postman collection.");
         }
 
         var stopwatch = Stopwatch.StartNew();
@@ -74,13 +78,13 @@ internal sealed class PostmanCollectionRunner(
         using var scope = logger.BeginScope(new Dictionary<string, object>
         {
             ["Collection"] = collection.Info?.Name ?? "Collection",
-            ["Api"] = apiName,
+            ["Folder"] = folderName ?? "All folders",
             ["Environment"] = environment?.Name ?? "Default"
         });
 
         logger.LogInformation(
-            "Starting API {Api} from collection {Collection} in environment {Environment}.",
-            apiName, collection.Info?.Name, environment?.Name);
+            "Starting {FolderSelection} from collection {Collection} in environment {Environment}.",
+            folderName ?? "all folders", collection.Info?.Name, environment?.Name);
 
         try
         {
@@ -97,7 +101,7 @@ internal sealed class PostmanCollectionRunner(
             var collectionScripts = ReadEvents(collection.Event, result.Name);
 
             await RunItemsAsync(
-                [selectedApi], collectionScripts, result.Name,
+                selectedFolders, collectionScripts, result.Name,
                 sandbox, context, result, httpClient, settings, cancellationToken);
 
             result.Duration = stopwatch.Elapsed;
@@ -105,10 +109,10 @@ internal sealed class PostmanCollectionRunner(
             result.CollectionVariables = context.CollectionVariables.ToList();
 
             logger.LogInformation(
-                "Completed API {Api} in {Duration:F0} ms. " +
+                "Completed {FolderSelection} in {Duration:F0} ms. " +
                 "Requests: {Requests}, passed: {PassedRequests}, failed: {FailedRequests}. " +
                 "Assertions: {Assertions}, passed: {PassedAssertions}, failed: {FailedAssertions}, skipped: {SkippedAssertions}.",
-                apiName,
+                folderName ?? "all folders",
                 result.Duration.TotalMilliseconds,
                 result.TotalRequests,
                 result.SuccessfulRequests,
@@ -122,12 +126,12 @@ internal sealed class PostmanCollectionRunner(
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
-            logger.LogWarning("Execution of API {Api} was cancelled.", apiName);
+            logger.LogWarning("Execution of {FolderSelection} was cancelled.", folderName ?? "all folders");
             throw;
         }
         catch (Exception ex)
         {
-            logger.LogError(ex, "Execution of API {Api} failed.", apiName);
+            logger.LogError(ex, "Execution of {FolderSelection} failed.", folderName ?? "all folders");
             throw;
         }
     }
