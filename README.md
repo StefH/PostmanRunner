@@ -4,8 +4,19 @@
 
 [![NuGet](https://img.shields.io/nuget/v/PostmanRunner)](https://www.nuget.org/packages/PostmanRunner)
 
-A .NET 10 library for running a selected API from a Postman collection, with its environment, scripts, and assertions.
+A .NET 10 library for running a selected API from a Postman collection.
 
+It uses a [PostmanSandbox](https://github.com/StefH/PostmanRunner/blob/main/src/PostmanRunner/PostmanSandbox.md) to load the Postman JavaScript boot code. 
+
+## Supported Postman features
+
+### Collection & Folders & Requests
+Allows running a single top-level API group from a Postman collection, including:
+- requests with headers, query parameters, and body
+- pre-request and test scripts with assertions and access to the Postman API
+- using environment variables and globals
+
+### Authentication
 Supported authentication methods:
 - none
 - ApiKey
@@ -57,15 +68,9 @@ Console.WriteLine($"Failed assertions: {result.FailedAssertions}");
 
 `AddPostmanRunner()` registers the HTTP client and `PostmanCollectionRunner` in the service collection. The `RunAsync` overload shown takes parsed collection and environment objects; overloads are also available for file paths or JSON strings. Pass `null` for the environment when the collection does not need one. An optional `PostmanRunSettings` controls execution settings, and a cancellation token can stop a run.
 
-Each invocation runs the named top-level API group from the collection. The result reports request and assertion counts, duration, and success; request-level details are available on `result.Requests`. See the [console example](https://github.com/StefH/PostmanRunner/tree/main/example/PostmanRunner.ConsoleApp) and its sample collection/environment files for a complete hosted application.
+Each invocation runs the named top-level API group from the collection.
+The result reports request and assertion counts, duration, and success; request-level details are available on `result.Requests`.
 
-The console example uses the Google URL in its environment file. The integration tests override that URL with a local WireMock.Net server; no external Google request is needed to run them.
-
-Run the sandbox and local HTTP integration tests with:
-
-```sh
-dotnet test test/PostmanRunner.Tests/PostmanRunner.Tests.csproj
-```
 
 ## License & Credits
 
