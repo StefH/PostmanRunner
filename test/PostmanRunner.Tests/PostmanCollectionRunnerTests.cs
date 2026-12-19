@@ -10,7 +10,7 @@ namespace PostmanRunner.Tests;
 public class PostmanCollectionRunnerTests
 {
     [Fact]
-    public async Task RunAsync_SampleCollection_For_Google_UsesLocalServerAndPassesAssertion()
+    public async Task RunAsync_SampleCollection_For_GoogleFolder_UsesLocalServerAndPassesAssertion()
     {
         // Arrange
         using var server = WireMockServer.Start();
@@ -46,4 +46,69 @@ public class PostmanCollectionRunnerTests
         Assert.True(assertion.Success, assertion.Error?.Message);
         Assert.Single(server.LogEntries);
     }
+
+    [Fact]
+    public async Task RunAsync_WithoutFolderName_RunsEveryTopLevelFolder()
+    {
+        using var server = CreateServer();
+        using var httpClientFactory = new TestHttpClientFactory();
+        var runner = new PostmanCollectionRunner(httpClientFactory, NullLogger<PostmanCollectionRunner>.Instance);
+        var collection = Assert.IsType<PostmanCollection>(PostmanCollection.FromJson(CreateCollection(Assert.IsType<string>(server.Url))));
+
+        var result = await runner.RunAsync(collection, null, settings: new PostmanRunSettings { DelayBetweenRequests = TimeSpan.Zero });
+
+        Assert.True(result.Success);
+        Assert.Equal(2, result.TotalRequests);
+        Assert.Equal(new[] { "Folders/First/Call", "Folders/Second/Call" }, result.Requests.Select(x => x.Path));
+        Assert.Equal(2, server.LogEntries.Count);
+    }
+
+    [Fact]
+    public async Task RunAsync_WithFolderName_RunsOnlyMatchingTopLevelFolder()
+    {
+        using var server = CreateServer();
+        using var httpClientFactory = new TestHttpClientFactory();
+        var runner = new PostmanCollectionRunner(httpClientFactory, NullLogger<PostmanCollectionRunner>.Instance);
+        var collection = Assert.IsType<PostmanCollection>(PostmanCollection.FromJson(CreateCollection(Assert.IsType<string>(server.Url))));
+
+        var result = await runner.RunAsync(collection, null, "Second", new PostmanRunSettings { DelayBetweenRequests = TimeSpan.Zero });
+
+        Assert.True(result.Success);
+        var request = Assert.Single(result.Requests);
+        Assert.Equal("Folders/Second/Call", request.Path);
+        Assert.Single(server.LogEntries);
+    }
+
+    [Fact]
+    public async Task RunAsync_WithUnknownFolderName_Throws()
+    {
+        using var server = CreateServer();
+        using var httpClientFactory = new TestHttpClientFactory();
+        var runner = new PostmanCollectionRunner(httpClientFactory, NullLogger<PostmanCollectionRunner>.Instance);
+        var collection = Assert.IsType<PostmanCollection>(PostmanCollection.FromJson(CreateCollection(Assert.IsType<string>(server.Url))));
+
+        var exception = await Assert.ThrowsAsync<InvalidOperationException>(
+            () => runner.RunAsync(collection, null, "Missing"));
+
+        Assert.Contains("Folder 'Missing' was not found", exception.Message);
+        Assert.Empty(server.LogEntries);
+    }
+
+    private static WireMockServer CreateServer()
+    {
+        var server = WireMockServer.Start();
+        server.Given(Request.Create().WithPath("/").UsingGet())
+            .RespondWith(Response.Create().WithStatusCode(200));
+        return server;
+    }
+
+    private static string CreateCollection(string url) => $$"""
+        {
+          "info": { "name": "Folders", "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json" },
+          "item": [
+            { "name": "First", "item": [{ "name": "Call", "request": { "method": "GET", "url": { "raw": "{{url}}" } } }] },
+            { "name": "Second", "item": [{ "name": "Call", "request": { "method": "GET", "url": { "raw": "{{url}}" } } }] }
+          ]
+        }
+        """;
 }

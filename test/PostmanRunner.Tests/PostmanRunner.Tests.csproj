@@ -23,6 +23,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\PostmanRunner\PostmanRunner.csproj" />
+    <ProjectReference Include="..\..\src\PostmanRunner.Tool\PostmanRunner.Tool.csproj" />
   </ItemGroup>
 
   <ItemGroup>
