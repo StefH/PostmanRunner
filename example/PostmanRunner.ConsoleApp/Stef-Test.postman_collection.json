@@ -9,35 +9,112 @@
 		{
 			"name": "Google",
 			"item": [
-        {
-          "name": "Call",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "exec": [
-                  "pm.test(\"check http status\", function () {\r",
-                  "    pm.response.to.have.status(200);\r",
-                  "});"
-                ],
-                "type": "text/javascript",
-                "packages": {},
-                "requests": {}
-              }
-            }
-          ],
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": "{{googleBaseUrl}}"
-          },
-          "response": []
-        }
+				{
+					"name": "Call",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test(\"check http status\", function () {\r",
+									"    pm.response.to.have.status(200);\r",
+									"});"
+								],
+								"type": "text/javascript",
+								"packages": {},
+								"requests": {}
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{googleBaseUrl}}",
+							"host": [
+								"{{googleBaseUrl}}"
+							]
+						}
+					},
+					"response": []
+				}
 			]
 		},
 		{
 			"name": "PostmanEcho",
 			"item": [
+				{
+					"name": "Auth",
+					"item": [
+						{
+							"name": "call post with Auth from parent",
+							"request": {
+								"method": "POST",
+								"header": [],
+								"body": {
+									"mode": "raw",
+									"raw": "{\r\n    \"api-key\": \"header\",\r\n    \"a\": 1,\r\n    \"text\": \"Data\"\r\n}",
+									"options": {
+										"raw": {
+											"language": "json"
+										}
+									}
+								},
+								"url": {
+									"raw": "https://postman-echo.com/post",
+									"protocol": "https",
+									"host": [
+										"postman-echo",
+										"com"
+									],
+									"path": [
+										"post"
+									]
+								}
+							},
+							"response": []
+						}
+					],
+					"auth": {
+						"type": "apikey",
+						"apikey": [
+							{
+								"key": "value",
+								"value": "api-value-defined-in-parent",
+								"type": "string"
+							},
+							{
+								"key": "key",
+								"value": "api-key-defined-in-parent",
+								"type": "string"
+							}
+						]
+					},
+					"event": [
+						{
+							"listen": "prerequest",
+							"script": {
+								"type": "text/javascript",
+								"packages": {},
+								"requests": {},
+								"exec": [
+									""
+								]
+							}
+						},
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"packages": {},
+								"requests": {},
+								"exec": [
+									""
+								]
+							}
+						}
+					]
+				},
 				{
 					"name": "call post",
 					"request": {
@@ -74,50 +151,7 @@
 					"response": []
 				},
 				{
-					"name": "call post wiith ApiKey in header",
-					"request": {
-						"auth": {
-							"type": "apikey",
-							"apikey": [
-								{
-									"key": "value",
-									"value": "12345",
-									"type": "string"
-								},
-								{
-									"key": "key",
-									"value": "my-key",
-									"type": "string"
-								}
-							]
-						},
-						"method": "POST",
-						"header": [],
-						"body": {
-							"mode": "raw",
-							"raw": "{\r\n    \"api-key\": \"header\",\r\n    \"a\": 1,\r\n    \"text\": \"Data\"\r\n}",
-							"options": {
-								"raw": {
-									"language": "json"
-								}
-							}
-						},
-						"url": {
-							"raw": "https://postman-echo.com/post",
-							"protocol": "https",
-							"host": [
-								"postman-echo",
-								"com"
-							],
-							"path": [
-								"post"
-							]
-						}
-					},
-					"response": []
-				},
-				{
-					"name": "call post wiith ApiKey in query",
+					"name": "call post with ApiKey in query",
 					"request": {
 						"auth": {
 							"type": "apikey",
@@ -163,8 +197,75 @@
 						}
 					},
 					"response": []
+				},
+				{
+					"name": "call post with Basic",
+					"request": {
+						"auth": {
+							"type": "basic",
+							"basic": [
+								{
+									"key": "password",
+									"value": "bb",
+									"type": "string"
+								},
+								{
+									"key": "username",
+									"value": "aa",
+									"type": "string"
+								}
+							]
+						},
+						"method": "POST",
+						"header": [],
+						"body": {
+							"mode": "raw",
+							"raw": "{\r\n    \"a\" : 1,\r\n    \"text\": \"Data\"\r\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "https://postman-echo.com/post",
+							"protocol": "https",
+							"host": [
+								"postman-echo",
+								"com"
+							],
+							"path": [
+								"post"
+							]
+						}
+					},
+					"response": []
 				}
 			]
+		}
+	],
+	"event": [
+		{
+			"listen": "prerequest",
+			"script": {
+				"type": "text/javascript",
+				"packages": {},
+				"requests": {},
+				"exec": [
+					""
+				]
+			}
+		},
+		{
+			"listen": "test",
+			"script": {
+				"type": "text/javascript",
+				"packages": {},
+				"requests": {},
+				"exec": [
+					""
+				]
+			}
 		}
 	]
 }
