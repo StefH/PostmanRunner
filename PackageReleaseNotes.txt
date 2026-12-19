@@ -1,4 +1,4 @@
-# 0.1.0 (18 December 2026)
-- #2 Add ApiKey authentication [enhancement]
+# 0.2.0 (19 December 2026)
+- #3 Add Basic and Bearer authentication [enhancement]
 
 The full release notes can be found here: https://github.com/StefH/PostmanRunner/blob/main/ReleaseNotes.md

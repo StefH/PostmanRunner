@@ -1,3 +1,6 @@
+# 0.2.0 (19 December 2026)
+- [#3](https://github.com/StefH/PostmanRunner/pull/3) - Add Basic and Bearer authentication [enhancement] contributed by [StefH](https://github.com/StefH)
+
 # 0.1.0 (18 December 2026)
 - [#2](https://github.com/StefH/PostmanRunner/pull/2) - Add ApiKey authentication [enhancement] contributed by [StefH](https://github.com/StefH)
 

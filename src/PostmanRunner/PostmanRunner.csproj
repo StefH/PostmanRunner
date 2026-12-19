@@ -1,7 +1,7 @@
-<Project Sdk="Microsoft.NET.Sdk">
+﻿<Project Sdk="Microsoft.NET.Sdk">
 	<PropertyGroup>
 		<PackageId>PostmanRunner</PackageId>
-		<VersionPrefix>0.1.0</VersionPrefix>
+		<Version>0.2.0</Version>
 		<RootNamespace>PostmanRunner</RootNamespace>
 		<Authors>Stef Heyenrath</Authors>
 		<Company>Stef Heyenrath</Company>
