@@ -4,7 +4,7 @@
 
 [![NuGet](https://img.shields.io/nuget/v/PostmanRunner)](https://www.nuget.org/packages/PostmanRunner)
 
-A .NET 10 library for running folders from a Postman collection.
+A .NET 10 library and command-line tool for running folders from a Postman collection.
 
 It uses a [PostmanSandbox](https://github.com/StefH/PostmanRunner/blob/main/src/PostmanRunner/PostmanSandbox.md) to load the Postman JavaScript boot code. 
 
@@ -73,22 +73,36 @@ The result reports request and assertion counts, duration, and success; request-
 
 ## Command-line tool
 
-Build and install the tool from a local package source:
+The `postmanrunner` .NET tool requires .NET 10. Once the `PostmanRunner.Tool` package is published to NuGet, install or update it with:
+
+```sh
+dotnet tool install --global PostmanRunner.Tool
+dotnet tool update --global PostmanRunner.Tool
+```
+
+Alternatively, build and install it from a local package source:
 
 ```sh
 dotnet pack src/PostmanRunner.Tool/PostmanRunner.Tool.csproj --configuration Release --output ./packages
 dotnet tool install --global PostmanRunner.Tool --add-source ./packages
 ```
 
-Run all top-level folders, or specify one, optionally supplying an environment file:
+Run the tool with a collection file and an optional top-level folder name:
+
+```text
+postmanrunner <collection> [folderName] [-e|--environment <path>]
+```
+
+Omit `folderName` to run all top-level folders. Use `-e` or `--environment` to supply a Postman environment JSON file; omit it if no environment is needed.
 
 ```sh
-postmanrunner collection.json --environment environment.json
+postmanrunner collection.json
 postmanrunner collection.json "My Folder" --environment environment.json
+postmanrunner collection.json -e environment.json
 postmanrunner --help
 ```
 
-The tool returns zero for a successful run and a nonzero exit code for failed requests, assertions, or errors. Use Ctrl+C to cancel execution.
+The tool prints request results and request and assertion totals. It returns zero for a successful run and a nonzero exit code for failed requests, assertions, or errors. Use Ctrl+C to cancel execution.
 
 ## License & Credits
 
