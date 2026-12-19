@@ -9,6 +9,8 @@ A .NET 10 library for running a selected API from a Postman collection, with its
 Supported authentication methods:
 - none
 - ApiKey
+- Basic
+- Bearer
 
 ## Install
 
