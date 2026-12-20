@@ -137,7 +137,7 @@ internal sealed class PostmanCollectionRunner(
     }
 
     private async Task RunItemsAsync(
-        IEnumerable<PostmanItems> items,
+        IReadOnlyList<PostmanItems> items,
         IReadOnlyList<ScriptDefinition> inheritedScripts,
         string parentPath,
         PostmanSandbox sandbox,
@@ -323,7 +323,7 @@ internal sealed class PostmanCollectionRunner(
     }
 
     private static List<ScriptDefinition> ReadEvents(
-        IEnumerable<PostmanEvent>? events,
+        IReadOnlyList<PostmanEvent>? events,
         string source)
     {
         var result = new List<ScriptDefinition>();
