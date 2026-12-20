@@ -1,8 +1,0 @@
-{
-  "profiles": {
-    "PostmanRunner.Tool": {
-      "commandName": "Project",
-      "commandLineArgs": "\"../../../../../example/PostmanRunner.ConsoleApp/Stef-Test.postman_collection.json\" -e \"../../../../../example/PostmanRunner.ConsoleApp/ENV.postman_environment.json\" --delay-between-requests-ms 500 --logging Information"
-    }
-  }
-}

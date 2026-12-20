@@ -79,7 +79,39 @@ public sealed class RunCommand : AsyncCommand<RunCommand.Settings>
         AnsiConsole.MarkupLine($"  [grey]WaitForEventTimeout:[/] {runSettings.WaitForEventTimeout.TotalMilliseconds} ms");
 
         var runner = services.GetRequiredService<IPostmanCollectionRunner>();
-        var result = await runner.RunJsonAsync(collectionJson, environmentJson, settings.FolderName, runSettings, cancellationToken);
+        var result = await AnsiConsole.Progress()
+            .Columns(
+                new TaskDescriptionColumn(),
+                new ProgressBarColumn(),
+                new PercentageColumn(),
+                new SpinnerColumn())
+            .StartAsync(async context =>
+            {
+                var task = context.AddTask("Initializing PostmanCollectionRunner and PostmanSandbox").IsIndeterminate();
+                var progress = new SynchronousProgress<PostmanRunnerProgress>(request =>
+                {
+                    task.Description = Markup.Escape($"{request.Index}/{request.MaxRequests} {request.HttpVerb} {request.Url} ({request.Path})");
+                    task.MaxValue = request.MaxRequests;
+                    task.IsIndeterminate(false);
+                    task.Value = request.Index;
+                });
+
+                var runResult = await runner.RunJsonAsync(
+                    collectionJson, environmentJson, settings.FolderName, runSettings, progress, cancellationToken);
+
+                if (task.IsIndeterminate)
+                {
+                    task.IsIndeterminate(false);
+                    task.MaxValue = 1;
+                    task.Value = 1;
+                }
+                else
+                {
+                    task.Value = task.MaxValue;
+                }
+
+                return runResult;
+            });
 
         foreach (var request in result.Requests)
         {
@@ -110,5 +142,10 @@ public sealed class RunCommand : AsyncCommand<RunCommand.Settings>
         AnsiConsole.MarkupLine($"[bold]Assertions:[/] {result.TotalAssertions}, [green]passed: {result.SuccessfulAssertions}[/], [red]failed: {result.FailedAssertions}[/], [yellow]skipped: {result.SkippedAssertions}[/]");
 
         return result.Success ? 0 : 1;
+    }
+
+    private sealed class SynchronousProgress<T>(Action<T> report) : IProgress<T>
+    {
+        public void Report(T value) => report(value);
     }
 }

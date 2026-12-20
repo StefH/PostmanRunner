@@ -54,12 +54,19 @@ public class PostmanCollectionRunnerTests
         using var httpClientFactory = new TestHttpClientFactory();
         var runner = new PostmanCollectionRunner(httpClientFactory, NullLogger<PostmanCollectionRunner>.Instance);
         var collection = Assert.IsType<PostmanCollection>(PostmanCollection.FromJson(CreateCollection(Assert.IsType<string>(server.Url))));
+        var progress = new RecordingProgress<PostmanRunnerProgress>();
 
-        var result = await runner.RunAsync(collection, null, settings: new PostmanRunSettings { DelayBetweenRequests = TimeSpan.Zero });
+        var result = await runner.RunAsync(
+            collection,
+            null,
+            settings: new PostmanRunSettings { DelayBetweenRequests = TimeSpan.Zero },
+            progress: progress);
 
         Assert.True(result.Success);
         Assert.Equal(2, result.TotalRequests);
         Assert.Equal(new[] { "Folders/First/Call", "Folders/Second/Call" }, result.Requests.Select(x => x.Path));
+        Assert.Equal(new[] { 1, 2 }, progress.Updates.Select(x => x.Index));
+        Assert.All(progress.Updates, update => Assert.Equal(2, update.MaxRequests));
         Assert.Equal(2, server.LogEntries.Count);
     }
 
@@ -80,6 +87,31 @@ public class PostmanCollectionRunnerTests
     }
 
     [Fact]
+    public async Task RunAsync_ReportsPathHttpVerbAndResolvedUrl()
+    {
+        using var server = CreateServer();
+        using var httpClientFactory = new TestHttpClientFactory();
+        var runner = new PostmanCollectionRunner(httpClientFactory, NullLogger<PostmanCollectionRunner>.Instance);
+        var collection = Assert.IsType<PostmanCollection>(PostmanCollection.FromJson(CreateCollection(Assert.IsType<string>(server.Url))));
+        var progress = new RecordingProgress<PostmanRunnerProgress>();
+
+        await runner.RunAsync(
+            collection,
+            null,
+            "Second",
+            new PostmanRunSettings { DelayBetweenRequests = TimeSpan.Zero },
+            progress,
+            cancellationToken: default);
+
+        var update = Assert.Single(progress.Updates);
+        Assert.Equal(1, update.Index);
+        Assert.Equal(1, update.MaxRequests);
+        Assert.Equal("Folders/Second/Call", update.Path);
+        Assert.Equal("GET", update.HttpVerb);
+        Assert.Equal($"{server.Url}/", update.Url);
+    }
+
+    [Fact]
     public async Task RunAsync_WithUnknownFolderName_Throws()
     {
         using var server = CreateServer();
@@ -92,6 +124,13 @@ public class PostmanCollectionRunnerTests
 
         Assert.Contains("Folder 'Missing' was not found", exception.Message);
         Assert.Empty(server.LogEntries);
+    }
+
+    private sealed class RecordingProgress<T> : IProgress<T>
+    {
+        public List<T> Updates { get; } = [];
+
+        public void Report(T value) => Updates.Add(value);
     }
 
     private static WireMockServer CreateServer()

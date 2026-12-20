@@ -108,7 +108,7 @@ postmanrunner collection.json --logging Information
 postmanrunner --help
 ```
 
-The tool prints request results and request and assertion totals. It returns zero for a successful run and a nonzero exit code for failed requests, assertions, or errors. Use Ctrl+C to cancel execution.
+The tool shows a live progress bar with the current request's HTTP verb, URL, and collection path, then prints request results and request and assertion totals. It returns zero for a successful run and a nonzero exit code for failed requests, assertions, or errors. Use Ctrl+C to cancel execution.
 
 ## License & Credits
 

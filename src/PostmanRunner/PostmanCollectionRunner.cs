@@ -18,12 +18,13 @@ internal sealed class PostmanCollectionRunner(
         string environmentPath,
         string? folderName = null,
         PostmanRunSettings? settings = null,
+        IProgress<PostmanRunnerProgress>? progress = null,
         CancellationToken cancellationToken = default)
     {
         var collectionJson = await File.ReadAllTextAsync(collectionPath, cancellationToken);
         var environmentJson = await File.ReadAllTextAsync(environmentPath, cancellationToken);
 
-        return await RunJsonAsync(collectionJson, environmentJson, folderName, settings, cancellationToken);
+        return await RunJsonAsync(collectionJson, environmentJson, folderName, settings, progress, cancellationToken);
     }
 
     public Task<PostmanCollectionResult> RunJsonAsync(
@@ -31,6 +32,7 @@ internal sealed class PostmanCollectionRunner(
         string? environmentJson,
         string? folderName = null,
         PostmanRunSettings? settings = null,
+        IProgress<PostmanRunnerProgress>? progress = null,
         CancellationToken cancellationToken = default)
     {
         var collection = PostmanCollection.FromJson(collectionJson)
@@ -41,7 +43,7 @@ internal sealed class PostmanCollectionRunner(
             : PostmanCollection.EnvironmentFromJson(environmentJson)
                 ?? throw new InvalidOperationException("Invalid Postman environment.");
 
-        return RunAsync(collection, environment, folderName, settings, cancellationToken);
+        return RunAsync(collection, environment, folderName, settings, progress, cancellationToken);
     }
 
     public async Task<PostmanCollectionResult> RunAsync(
@@ -49,6 +51,7 @@ internal sealed class PostmanCollectionRunner(
         PostmanEnvironment? environment,
         string? folderName = null,
         PostmanRunSettings? settings = null,
+        IProgress<PostmanRunnerProgress>? progress = null,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(collection);
@@ -99,10 +102,13 @@ internal sealed class PostmanCollectionRunner(
             };
 
             var collectionScripts = ReadEvents(collection.Event, result.Name);
+            var progressTracker = progress is null
+                ? null
+                : new RequestProgressTracker(progress, CountRequests(selectedFolders));
 
             await RunItemsAsync(
                 selectedFolders, collectionScripts, result.Name,
-                sandbox, context, result, httpClient, settings, cancellationToken);
+                sandbox, context, result, httpClient, settings, progressTracker, cancellationToken);
 
             result.Duration = stopwatch.Elapsed;
             result.Environment = context.Environment.ToList();
@@ -145,6 +151,7 @@ internal sealed class PostmanCollectionRunner(
         PostmanCollectionResult collectionResult,
         HttpClient httpClient,
         PostmanRunSettings settings,
+        RequestProgressTracker? progressTracker,
         CancellationToken cancellationToken)
     {
         foreach (var item in items)
@@ -162,7 +169,7 @@ internal sealed class PostmanCollectionRunner(
 
                 await RunItemsAsync(
                     item.Item, scripts, path, sandbox, context,
-                    collectionResult, httpClient, settings, cancellationToken);
+                    collectionResult, httpClient, settings, progressTracker, cancellationToken);
 
                 continue;
             }
@@ -174,8 +181,12 @@ internal sealed class PostmanCollectionRunner(
 
             var request = GetRequest(requestUnion);
 
+            var progressIndex = progressTracker?.NextIndex() ?? 0;
             var result = await RunRequestAsync(
                 name, path, request, scripts, sandbox, context,
+                progressTracker?.Progress,
+                progressIndex,
+                progressTracker?.MaxRequests ?? 0,
                 cancellationToken);
 
             collectionResult.Requests.Add(result);
@@ -197,6 +208,9 @@ internal sealed class PostmanCollectionRunner(
         IReadOnlyList<ScriptDefinition> scripts,
         PostmanSandbox sandbox,
         PostmanExecutionContext context,
+        IProgress<PostmanRunnerProgress>? progress,
+        int progressIndex,
+        int maxRequests,
         CancellationToken cancellationToken)
     {
         var stopwatch = Stopwatch.StartNew();
@@ -275,9 +289,34 @@ internal sealed class PostmanCollectionRunner(
         finally
         {
             result.Duration = stopwatch.Elapsed;
+            if (progress is not null)
+            {
+                progress.Report(new PostmanRunnerProgress(
+                    progressIndex,
+                    maxRequests,
+                    result.Path,
+                    result.Method,
+                    result.Url));
+            }
         }
 
         return result;
+    }
+
+    private static int CountRequests(IEnumerable<PostmanItems> items) =>
+        items.Sum(item => item.Item is not null
+            ? CountRequests(item.Item)
+            : item.Request is not null ? 1 : 0);
+
+    private sealed class RequestProgressTracker(IProgress<PostmanRunnerProgress> progress, int maxRequests)
+    {
+        private int _index;
+
+        public IProgress<PostmanRunnerProgress> Progress { get; } = progress;
+
+        public int MaxRequests { get; } = maxRequests;
+
+        public int NextIndex() => ++_index;
     }
 
     private static PostmanRequestClass GetRequest(PostmanRequestUnion request)
