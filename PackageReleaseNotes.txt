@@ -1,3 +1,4 @@
-#  ()
+# 0.3.0 (20 December 2026)
+- #5 Add PostmanRunner.Tool [enhancement]
 
 The full release notes can be found here: https://github.com/StefH/PostmanRunner/blob/main/ReleaseNotes.md
