@@ -73,6 +73,8 @@ The result reports request and assertion counts, duration, and success; request-
 
 ## Command-line tool
 
+[![NuGet](https://img.shields.io/nuget/v/PostmanRunner.Tool)](https://www.nuget.org/packages/PostmanRunner.Tool)
+
 The `postmanrunner` .NET tool requires .NET 10. Once the `PostmanRunner.Tool` package is published to NuGet, install or update it with:
 
 ```sh
@@ -87,22 +89,26 @@ dotnet pack src/PostmanRunner.Tool/PostmanRunner.Tool.csproj --configuration Rel
 dotnet tool install --global PostmanRunner.Tool --add-source ./packages
 ```
 
-Run the tool with a collection file and an optional top-level folder name:
+Run the tool with a collection file and optional folder, environment, and execution settings:
 
 ```text
 postmanrunner <collection> [folderName] [-e|--environment <path>]
+  [--delay-between-requests-ms <milliseconds>]
+  [--wait-for-event-timeout-ms <milliseconds>]
+  [-l|--logging <level>]
 ```
 
-Omit `folderName` to run all top-level folders. Use `-e` or `--environment` to supply a Postman environment JSON file; omit it if no environment is needed.
+Omit `folderName` to run all top-level folders. Use `-e` or `--environment` to supply a Postman environment JSON file; omit it if no environment is needed. The settings options correspond to `PostmanRunSettings`: request delay defaults to 500 ms and sandbox event timeout defaults to 10,000 ms. Values must be non-negative integers in milliseconds. Use `-l` or `--logging` with any `ILogger` level (`Trace`, `Debug`, `Information`, `Warning`, `Error`, `Critical`, or `None`) to enable console logging; logging is disabled by default.
 
 ```sh
 postmanrunner collection.json
 postmanrunner collection.json "My Folder" --environment environment.json
-postmanrunner collection.json -e environment.json
+postmanrunner collection.json --delay-between-requests-ms 0 --wait-for-event-timeout-ms 15000
+postmanrunner collection.json --logging Information
 postmanrunner --help
 ```
 
-The tool prints request results and request and assertion totals. It returns zero for a successful run and a nonzero exit code for failed requests, assertions, or errors. Use Ctrl+C to cancel execution.
+The tool shows a live progress bar with the current request's HTTP verb, URL, and collection path, then prints request results and request and assertion totals. It returns zero for a successful run and a nonzero exit code for failed requests, assertions, or errors. Use Ctrl+C to cancel execution.
 
 ## License & Credits
 
