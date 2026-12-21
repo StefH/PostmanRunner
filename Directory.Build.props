@@ -5,6 +5,15 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <Version>0.3.0</Version>
+
+    <Authors>Stef Heyenrath</Authors>
+    <Company>Stef Heyenrath</Company>
+    <Copyright>Copyright (c) Stef Heyenrath</Copyright>
+    <RepositoryType>git</RepositoryType>
+    <PackageTags>postman;collection;runner;api;testing</PackageTags>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <PackageProjectUrl>https://github.com/StefH/PostmanRunner</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/StefH/PostmanRunner</RepositoryUrl>
   </PropertyGroup>
 
   <ItemGroup>

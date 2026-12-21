@@ -2,21 +2,13 @@
 	<PropertyGroup>
 		<PackageId>PostmanRunner</PackageId>
 		<RootNamespace>PostmanRunner</RootNamespace>
-		<Authors>Stef Heyenrath</Authors>
-		<Company>Stef Heyenrath</Company>
 		<Product>PostmanRunner</Product>
-		<Copyright>Copyright (c) 2026 Stef Heyenrath</Copyright>
-		<PackageLicenseExpression>MIT</PackageLicenseExpression>
-		<PackageProjectUrl>https://github.com/StefH/PostmanRunner</PackageProjectUrl>
-		<RepositoryUrl>https://github.com/StefH/PostmanRunner</RepositoryUrl>
-		<RepositoryType>git</RepositoryType>
-		<PackageTags>postman;collection;runner;api;testing</PackageTags>
 		<Description>A .NET library for running Postman collections.</Description>
-		<PackageReadmeFile>PackageReadme.md</PackageReadmeFile>
-		<PackageIcon>postman.png</PackageIcon>
-		<PackageReleaseNotes>$([System.IO.File]::ReadAllText("$(MSBuildProjectDirectory)/../../PackageReleaseNotes.txt"))</PackageReleaseNotes>
-		<PublishRepositoryUrl>true</PublishRepositoryUrl>
-		<EmbedUntrackedSources>true</EmbedUntrackedSources>
+    <PackageIcon>postman.png</PackageIcon>
+    <PackageReleaseNotes>$([System.IO.File]::ReadAllText("$(MSBuildProjectDirectory)/../../PackageReleaseNotes.txt"))</PackageReleaseNotes>
+    <PublishRepositoryUrl>true</PublishRepositoryUrl>
+    <EmbedUntrackedSources>true</EmbedUntrackedSources>
+    <PackageReadmeFile>PackageReadme.md</PackageReadmeFile>
 	</PropertyGroup>
 
 	<ItemGroup>
@@ -30,11 +22,10 @@
 		<InternalsVisibleTo Include="PostmanRunner.Tests" />
 	</ItemGroup>
 
-	<ItemGroup Condition="'$(IsPackable)' != 'false'">
+	<ItemGroup>
 		<None Include="../../PackageReadme.md" Pack="true" PackagePath="/" Link="PackageReadme.md" />
 		<None Include="../../LICENSE" Pack="true" PackagePath="/" Link="LICENSE" />
 		<None Include="../../resources/postman.png" Pack="true" PackagePath="/" Link="postman.png" />
-		<None Include="../../resources/postman.png" Pack="true" PackagePath="resources/" Link="resources/postman.png" />
 		<None Include="../../resources/NOTICE.txt" Pack="true" PackagePath="resources/" Link="resources/NOTICE.txt" />
 		<None Include="../../resources/LICENSE-Dashboard-Icons.txt" Pack="true" PackagePath="resources/" Link="resources/LICENSE-Dashboard-Icons.txt" />
 	</ItemGroup>
