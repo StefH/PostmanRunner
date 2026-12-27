@@ -1,11 +1,10 @@
 <Project>
   <PropertyGroup>
+    <Version>0.4.0</Version>
     <TargetFramework>net10.0</TargetFramework>
     <LangVersion>latest</LangVersion>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
-    <Version>0.3.0</Version>
-
     <Authors>Stef Heyenrath</Authors>
     <Company>Stef Heyenrath</Company>
     <Copyright>Copyright (c) Stef Heyenrath</Copyright>
