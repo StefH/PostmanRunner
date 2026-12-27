@@ -21,6 +21,28 @@ public class ToolCommandTests
     }
 
     [Fact]
+    public async Task InvalidLoggingLevel_ReturnsNonzero()
+    {
+        var collectionPath = Path.Combine(AppContext.BaseDirectory, "Stef-Test.postman_collection.json");
+        var exitCode = await new CommandApp<RunCommand>().RunAsync([collectionPath, "Google", "--logging", "Verbose"]);
+
+        Assert.NotEqual(0, exitCode);
+    }
+
+    [Fact]
+    public async Task NegativeRunSetting_ReturnsNonzero()
+    {
+        var collectionPath = Path.Combine(AppContext.BaseDirectory, "Stef-Test.postman_collection.json");
+        var exitCode = await new CommandApp<RunCommand>().RunAsync([
+            collectionPath,
+            "Google",
+            "--delay-between-requests-ms", "-1"
+        ]);
+
+        Assert.NotEqual(0, exitCode);
+    }
+
+    [Fact]
     public async Task EmptyEnvironment_ReturnsNonzero()
     {
         var environmentPath = Path.GetTempFileName();
@@ -37,8 +59,15 @@ public class ToolCommandTests
         }
     }
 
-    [Fact]
-    public async Task Run_WithoutFolderName_RunsAllTopLevelFolders()
+    [Theory]
+    [InlineData("Trace")]
+    [InlineData("Debug")]
+    [InlineData("Information")]
+    [InlineData("Warning")]
+    [InlineData("Error")]
+    [InlineData("Critical")]
+    [InlineData("None")]
+    public async Task Run_WithoutFolderName_RunsAllTopLevelFoldersWithOptionalLogging(string logLevel)
     {
         using var server = WireMockServer.Start();
         server.Given(Request.Create().WithPath("/").UsingGet())
@@ -61,7 +90,12 @@ public class ToolCommandTests
             var collectionPath = Path.Combine(directory, "collection.json");
             await File.WriteAllTextAsync(collectionPath, collectionJson);
 
-            var exitCode = await new CommandApp<RunCommand>().RunAsync([collectionPath]);
+            var exitCode = await new CommandApp<RunCommand>().RunAsync([
+                collectionPath,
+                "--delay-between-requests-ms", "0",
+                "--wait-for-event-timeout-ms", "10000",
+                "--logging", logLevel
+            ]);
 
             Assert.Equal(0, exitCode);
             Assert.Equal(2, server.LogEntries.Count);

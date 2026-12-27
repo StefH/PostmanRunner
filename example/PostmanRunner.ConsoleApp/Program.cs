@@ -40,7 +40,7 @@ try
     {
         try
         {
-            var result = await runner.RunAsync(collection, environment, folderName, null, lifetime.ApplicationStopping);
+            var result = await runner.RunAsync(collection, environment, folderName, cancellationToken: lifetime.ApplicationStopping);
             if (!@result.Success)
             {
                 logger.LogError("Folder {Name} failed", folderName);

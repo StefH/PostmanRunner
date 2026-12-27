@@ -305,7 +305,7 @@ public partial class SandboxTests
             """;
 
         // Act
-        var run = runner.RunJsonAsync(collection, null, "API", new PostmanRunSettings { DelayBetweenRequests = TimeSpan.Zero }, cancellation.Token);
+        var run = runner.RunJsonAsync(collection, null, "API", new PostmanRunSettings { DelayBetweenRequests = TimeSpan.Zero }, cancellationToken: cancellation.Token);
         await handler.Started.Task.WaitAsync(timeout.Token);
         cancellation.Cancel();
 
