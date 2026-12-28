@@ -1,3 +1,6 @@
+# 0.4.1 (28 December 2026)
+- [#7](https://github.com/StefH/PostmanRunner/pull/7) - Add separate package readme for tool [enhancement] contributed by [StefH](https://github.com/StefH)
+
 # 0.4.0 (27 December 2026)
 - [#6](https://github.com/StefH/PostmanRunner/pull/6) - Add more config options to PostmanRunner.Tool [enhancement] contributed by [StefH](https://github.com/StefH)
 

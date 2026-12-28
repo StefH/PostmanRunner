@@ -1,4 +1,4 @@
-# 0.4.0 (27 December 2026)
-- #6 Add more config options to PostmanRunner.Tool [enhancement]
+# 0.4.1 (28 December 2026)
+- #7 Add separate package readme for tool [enhancement]
 
 The full release notes can be found here: https://github.com/StefH/PostmanRunner/blob/main/ReleaseNotes.md
