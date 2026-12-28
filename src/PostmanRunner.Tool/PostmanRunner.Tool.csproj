@@ -17,7 +17,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <None Include="../../PackageReadme.md" Pack="true" PackagePath="/" Link="PackageReadme.md" />
+    <None Update="PackageReadme.md" Pack="true" PackagePath="/" />
     <None Include="../../LICENSE" Pack="true" PackagePath="/" Link="LICENSE" />
     <None Include="../../resources/postman.png" Pack="true" PackagePath="/" Link="postman.png" />
     <None Include="../../resources/NOTICE.txt" Pack="true" PackagePath="resources/" Link="resources/NOTICE.txt" />

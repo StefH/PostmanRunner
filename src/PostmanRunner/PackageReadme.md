@@ -30,6 +30,7 @@ Console.WriteLine($"Failed assertions: {result.FailedAssertions}");
 
 Each invocation runs the named top-level API group from the collection. The result reports request and assertion counts, duration, and success; request-level details are available on `result.Requests`. See the [console example](https://github.com/StefH/PostmanRunner/tree/main/example/PostmanRunner.ConsoleApp) and its sample collection/environment files for a complete hosted application.
 
+
 ## License
 
 The library is licensed under the [MIT License](LICENSE). The Postman icon is from [Dashboard Icons](https://dashboardicons.com/icons/postman) and is distributed under the Apache 2.0 license; see [the icon attribution](resources/NOTICE.txt) and [license](resources/LICENSE-Dashboard-Icons.txt).
@@ -37,7 +38,7 @@ The library is licensed under the [MIT License](LICENSE). The Postman icon is fr
 
 ## Sponsors
 
-[Entity Framework Extensions](https://entityframework-extensions.net/?utm_source=StefH&utm_medium=AnyOf) and [Dapper Plus](https://dapper-plus.net/?utm_source=StefH) are major sponsors and proud to contribute to the development of **AnyOf**, **AnyOf.Newtonsoft.Json** and **AnyOf.System.Text.Json**.
+[Entity Framework Extensions](https://entityframework-extensions.net/?utm_source=StefH&utm_medium=PostmanRunner) and [Dapper Plus](https://dapper-plus.net/?utm_source=StefH) are major sponsors and proud to contribute to the development of **PostmanRunner**.
 
 [![Entity Framework Extensions](https://raw.githubusercontent.com/StefH/resources/main/sponsor/entity-framework-extensions-sponsor.png)](https://entityframework-extensions.net/bulk-insert?utm_source=StefH)
 
