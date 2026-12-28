@@ -1,15 +1,3 @@
-# PostmanRunner.Tool
-
-![Postman icon](resources/postman.png)
-
-[![NuGet](https://img.shields.io/nuget/v/PostmanRunner.Tool)](https://www.nuget.org/packages/PostmanRunner.Tool)
-
-The `postmanrunner` .NET tool runs a folder or all top-level folders from a Postman collection.
-
-## Requirements
-
-The tool requires .NET 10.
-
 ## Installation
 
 ```sh
@@ -17,12 +5,6 @@ dotnet tool install --global PostmanRunner.Tool
 dotnet tool update --global PostmanRunner.Tool
 ```
 
-To build and install from a local package source:
-
-```sh
-dotnet pack src/PostmanRunner.Tool/PostmanRunner.Tool.csproj --configuration Release --output ./packages
-dotnet tool install --global PostmanRunner.Tool --add-source ./packages
-```
 
 ## Usage
 
@@ -50,6 +32,7 @@ postmanrunner --help
 
 The tool shows live request progress, then prints request results and request and assertion totals. It exits with code 0 for a successful run and code 1 for failed requests, assertions, or run errors. Use Ctrl+C to cancel execution.
 
+
 ## Supported collection features
 
 The tool runs requests with headers, query parameters, and bodies. It supports pre-request and test scripts, assertions, environment variables and globals, and these authentication methods:
@@ -58,18 +41,12 @@ The tool runs requests with headers, query parameters, and bodies. It supports p
 - ApiKey
 - Basic
 - Bearer
-- OAuth1
-- OAuth2
-- Digest
-- Hawk
-- AWS v4
-- NTLM
 
-For script behavior and collection support details, see [PostmanSandbox](https://github.com/StefH/PostmanRunner/blob/main/src/PostmanRunner/PostmanSandbox.md).
 
 ## License & Credits
 
 The tool is licensed under the [MIT License](LICENSE). The Postman icon is from [Dashboard Icons](https://dashboardicons.com/icons/postman) and is distributed under the Apache 2.0 license; see [the icon attribution](resources/NOTICE.txt) and [license](resources/LICENSE-Dashboard-Icons.txt).
+
 
 ## Sponsors
 
